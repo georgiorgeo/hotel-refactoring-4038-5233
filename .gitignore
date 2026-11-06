@@ -1,0 +1,10 @@
+#Build output
+target/
+out/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Eclipse workspace metadata (not project config)
+.metadata/
