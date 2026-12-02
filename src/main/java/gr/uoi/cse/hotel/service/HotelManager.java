@@ -138,8 +138,7 @@ public class HotelManager {
 		Guest guest = getGuest(guestId);
 		Room room = findReservableRoom(roomId, adults, children);
 
-		if (!reservations.overlapping(roomId, checkIn, checkOut).isEmpty())
-			throw new IllegalStateException("Room is not available for these dates");
+		ensureRoomAvailable(roomId, checkIn, checkOut);
 
 		long nights = Duration.between(checkIn.atStartOfDay(), checkOut.atStartOfDay()).toDays();
 		BigDecimal roomAmount = BigDecimal.ZERO;
@@ -261,6 +260,11 @@ public class HotelManager {
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
 
 		return room;
+	}
+
+	private void ensureRoomAvailable(Long roomId, LocalDate checkIn, LocalDate checkOut) {
+		if(!reservations.overlapping(roomId, checkIn, checkOut).isEmpty())
+			throw new IllegalStateException("Room is not available for these dates");
 	}
 
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
