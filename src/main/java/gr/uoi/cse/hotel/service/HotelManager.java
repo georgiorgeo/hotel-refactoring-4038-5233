@@ -11,7 +11,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
-
+//cs Large Class
 /** Intentionally oversized application service for a refactoring exercise. */
 @Service
 @Transactional
@@ -75,6 +75,7 @@ public class HotelManager {
 
 	}
 
+	// cs: 1. long parameter list
 	public BigDecimal quoteReservation(Long roomId, LocalDate checkIn, LocalDate checkOut, int adults, int children,
 			boolean breakfast, boolean parking, boolean transfer, String promoCode, boolean vip) {
 
@@ -127,43 +128,13 @@ public class HotelManager {
 
 	}
 
+	// cs: 1. long method 2. long parameter list
 	public Reservation createReservation(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
 			int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
 			String source, String promoCode, BigDecimal deposit, String paymentMethod, String actor,
 			boolean sendConfirmation) {
 
-		List<String> errors = new ArrayList<>();
-
-		if (guestId == null)
-			errors.add("Guest is required");
-		if (roomId == null)
-			errors.add("Room is required");
-
-		if (checkIn == null)
-			errors.add("Check-in date is required");
-		if (checkOut == null)
-			errors.add("Check-out date is required");
-
-		if (checkIn != null && checkOut != null && !checkOut.isAfter(checkIn))
-			errors.add("Check-out must be after check-in");
-
-		if (checkIn != null && checkIn.isBefore(LocalDate.now()))
-			errors.add("Check-in cannot be in the past");
-
-		if (adults < 1)
-			errors.add("At least one adult is required");
-		if (children < 0)
-			errors.add("Children cannot be negative");
-
-		if (specialRequests != null && specialRequests.length() > 1000)
-			errors.add("Special requests must not exceed 1000 characters");
-
-		if (source == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(source))
-			errors.add("A valid source is required");
-
-		if (!errors.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", errors));
-
+		validateReservationInput(guestId, roomId, checkIn, checkOut, adults, children, specialRequests, source);
 		Guest guest = guests.findById(guestId).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
 		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 
@@ -250,6 +221,43 @@ public class HotelManager {
 
 	}
 
+	private void validateReservationInput(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut,
+										  int adults, int children, String specialRequests, String source)
+	{
+		List<String> errors = new ArrayList<>();
+
+		if (guestId == null)
+			errors.add("Guest is required");
+		if (roomId == null)
+			errors.add("Room is required");
+
+		if (checkIn == null)
+			errors.add("Check-in date is required");
+		if (checkOut == null)
+			errors.add("Check-out date is required");
+
+		if (checkIn != null && checkOut != null && !checkOut.isAfter(checkIn))
+			errors.add("Check-out must be after check-in");
+
+		if (checkIn != null && checkIn.isBefore(LocalDate.now()))
+			errors.add("Check-in cannot be in the past");
+
+		if (adults < 1)
+			errors.add("At least one adult is required");
+		if (children < 0)
+			errors.add("Children cannot be negative");
+
+		if (specialRequests != null && specialRequests.length() > 1000)
+			errors.add("Special requests must not exceed 1000 characters");
+
+		if (source == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(source))
+			errors.add("A valid source is required");
+
+		if (!errors.isEmpty())
+			throw new IllegalArgumentException(String.join("; ", errors));
+	}
+
+	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
 	public Reservation updateReservation(Long id, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
 			int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
 			String source, String promoCode, String actor, boolean notifyGuest) {
