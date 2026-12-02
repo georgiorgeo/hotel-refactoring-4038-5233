@@ -166,6 +166,29 @@ class HotelManagerTest {
 
 	}
 
+	@Test
+	void reportsAllMissingAndInvalidFieldsInOrder() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createReservation(null, null, null, null, 0, -1, false,
+						false, false, "x".repeat(1001), null, null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Guest is required; Room is required; Check-in date is required; "
+			+ "Check-out date is required; At least one adult is required; Children cannot be negative; "
+			+ "Special requests must not exceed 1000 characters; A valid source is required", e.getMessage());
+		verify(guests, never()).findById(any());
+		verify(reservations, never()).save(any());
+
+	}
+
+	@Test
+	void reportsDateOrderAndPastArrivalTogether() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createReservation(1L, 1L, LocalDate.now().minusDays(2),
+						LocalDate.now().minusDays(3), 1, 0, false, false, false,
+						null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Check-out must be after check-in; Check-in cannot be in the past", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
