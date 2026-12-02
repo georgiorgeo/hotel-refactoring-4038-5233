@@ -189,6 +189,41 @@ class HotelManagerTest {
 		verify(reservations, never()).save(any());
 	}
 
+	@Test
+	void reportsUnknownGuestBeforeUnknownRoom() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createReservation(99L, 99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
+						 1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Guest not found", e.getMessage());
+	}
+
+	@Test
+	void reportsUnknownRoom() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createReservation(1L, 99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
+						1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Room not found", e.getMessage());
+	}
+
+	@Test
+	void rejectsInactiveRoomBeforeCheckingCapacity() {
+		room.setActive(false);
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.createReservation(1L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
+						2, 1, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Inactive room cannot be reserved", e.getMessage());
+	}
+
+	@Test
+	void rejectsReservationOverRoomCapacity() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createReservation(1L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
+						2, 1, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Guest count exceeds room capacity", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
