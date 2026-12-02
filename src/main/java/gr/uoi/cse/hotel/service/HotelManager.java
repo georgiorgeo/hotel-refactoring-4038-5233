@@ -135,13 +135,8 @@ public class HotelManager {
 			boolean sendConfirmation) {
 
 		validateReservationInput(guestId, roomId, checkIn, checkOut, adults, children, specialRequests, source);
-		Guest guest = guests.findById(guestId).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
-		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
-
-		if (!room.isActive())
-			throw new IllegalStateException("Inactive room cannot be reserved");
-		if (adults + children > room.getCapacity())
-			throw new IllegalArgumentException("Guest count exceeds room capacity");
+		Guest guest = getGuest(guestId);
+		Room room = findReservableRoom(roomId, adults, children);
 
 		if (!reservations.overlapping(roomId, checkIn, checkOut).isEmpty())
 			throw new IllegalStateException("Room is not available for these dates");
@@ -255,6 +250,17 @@ public class HotelManager {
 
 		if (!errors.isEmpty())
 			throw new IllegalArgumentException(String.join("; ", errors));
+	}
+
+	private Room findReservableRoom(Long roomId, int adults, int children) {
+		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+
+		if (!room.isActive())
+			throw new IllegalStateException("Inactive room cannot be reserved");
+		if (adults + children > room.getCapacity())
+			throw new IllegalArgumentException("Guest count exceeds room capacity");
+
+		return room;
 	}
 
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
