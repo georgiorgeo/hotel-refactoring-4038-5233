@@ -223,6 +223,17 @@ class HotelManagerTest {
 		verify(reservations, never()).save(any());
 	}
 
+	@Test
+	void reportsRoomNotAvailableForOverlappingDates() {
+		LocalDate checkIn = LocalDate.now().plusDays(5);
+		LocalDate checkOut = LocalDate.now().plusDays(7);
+		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(new Reservation()));
+		IllegalStateException e = assertThrows(IllegalStateException.class, () -> manager.createReservation(1L, 1L, checkIn, checkOut, 1, 0, false, false,
+				false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		assertEquals("Room is not available for these dates", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
