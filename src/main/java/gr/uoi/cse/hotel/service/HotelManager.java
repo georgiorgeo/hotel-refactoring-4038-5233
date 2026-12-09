@@ -144,32 +144,12 @@ public class HotelManager {
 
 
 		LocalDateTime now = LocalDateTime.now();
-		Reservation r = new Reservation();
-		r.setCode("RSV-" + now.format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-" + (reservations.count() + 1));
-		r.setGuest(guest);
-		r.setRoom(room);
-		r.setCheckInDate(checkIn);
-		r.setCheckOutDate(checkOut);
-		r.setAdults(adults);
-		r.setChildren(children);
-		r.setBreakfast(breakfast);
-		r.setParking(parking);
-		r.setAirportTransfer(airportTransfer);
-		r.setSpecialRequests(clean(specialRequests));
-		r.setSource(source);
-		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setExtrasAmount(price.extrasAmount());
-		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setTotalAmount(price.totalAmount());
-		r.setPaidAmount(BigDecimal.ZERO);
-		r.setPaymentStatus(PaymentStatus.UNPAID);
-		r.setStatus(deposit != null && deposit.compareTo(BigDecimal.ZERO) > 0 ? ReservationStatus.CONFIRMED
-				: ReservationStatus.PENDING);
-		r.setCreatedAt(now);
-		r.setUpdatedAt(now);
-		r = reservations.save(r);
+		boolean hasDeposit = deposit != null && deposit.compareTo(BigDecimal.ZERO) > 0;
+		Reservation r = reservations.save(buildReservation(guest, room, checkIn, checkOut, adults, children, breakfast,
+				parking, airportTransfer, specialRequests, source, price, hasDeposit, now));
 
-		if (deposit != null && deposit.compareTo(BigDecimal.ZERO) > 0)
+
+		if (hasDeposit)
 			recordPaymentInternal(r, deposit, paymentMethod, "DEPOSIT-" + r.getCode(), actor);
 
 		events.save(new HotelEvent("RESERVATION", r.getId(), "CREATED", actor,
@@ -274,6 +254,35 @@ public class HotelManager {
 
         return new PriceBreakdown(roomAmount, extras, discount, total);
     }
+
+	private Reservation buildReservation(Guest guest, Room room, LocalDate checkIn, LocalDate checkOut, int adults,
+										 int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
+										 String source, PriceBreakdown price, boolean hasDeposit, LocalDateTime now) {
+
+		Reservation r = new Reservation();
+		r.setCode("RSV-" + now.format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-" + (reservations.count() + 1));
+		r.setGuest(guest);
+		r.setRoom(room);
+		r.setCheckInDate(checkIn);
+		r.setCheckOutDate(checkOut);
+		r.setAdults(adults);
+		r.setChildren(children);
+		r.setBreakfast(breakfast);
+		r.setParking(parking);
+		r.setAirportTransfer(airportTransfer);
+		r.setSpecialRequests(clean(specialRequests));
+		r.setSource(source);
+		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
+		r.setExtrasAmount(price.extrasAmount());
+		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
+		r.setTotalAmount(price.totalAmount());
+		r.setPaidAmount(BigDecimal.ZERO);
+		r.setPaymentStatus(PaymentStatus.UNPAID);
+		r.setStatus(hasDeposit ? ReservationStatus.CONFIRMED : ReservationStatus.PENDING);
+		r.setCreatedAt(now);
+		r.setUpdatedAt(now);
+		return r;
+	}
 
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
 	public Reservation updateReservation(Long id, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
