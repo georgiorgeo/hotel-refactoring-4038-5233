@@ -294,6 +294,27 @@ class HotelManagerTest {
 		verify(payments).save(any());
 	}
 
+	@Test
+	void logsCreationEventAndSendsConfirmation() {
+		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
+				1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("RESERVATION", event.getValue().getEntityType());
+		assertEquals("CREATED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("room=102, total=200.00", event.getValue().getDetails());
+		assertEquals(r.getCreatedAt(), event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation " + r.getCode() + "|BODY=Stay 2030-03-04 to 2030-03-06, total EUR 200.00"), manager.outbox());
+	}
+
+	@Test
+	void sendsNoConfirmationWhenNotRequest() {
+		manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
+									1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "anna", false);
+		assertTrue(manager.outbox().isEmpty());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
