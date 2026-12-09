@@ -6,9 +6,11 @@ import org.junit.jupiter.api.*;
 import org.mockito.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+
 
 class HotelManagerTest {
 
@@ -254,6 +256,42 @@ class HotelManagerTest {
 		assertEquals(new BigDecimal("0.00"), r.getDiscountAmount());
 		assertEquals(new BigDecimal("240.00"), r.getTotalAmount());
 
+	}
+
+	@Test
+	void storesReservationDetailsWithoutDeposit() {
+		when(reservations.count()).thenReturn(41L);
+		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
+				1, 1, true, false, true " late arrival ", "PHONE", null, BigDecimal.ZERO, "CARD", "test", false);
+		assertEquals("RSV-" + r.getCreatedAt().format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-42", r.getCode());
+		assertSame(guest, r.getGuest());
+		assertSame(room, r.getRoom());
+		assertEquals(LocalDate.of(2030, 3, 4), r.getCheckInDate());
+		assertEquals(LocalDate.of(2030, 3, 6), r.getCheckOutDate());
+		assertEquals(1, r.getAdults());
+		assertEquals(1, r.getChildren());
+		assertTrue(r.isBreakfast());
+		assertFalse(r.isParking());
+		assertTrue(r.isAirportTransfer());
+		assertEquals("late arrival", r.getSpecialRequests());
+		assertEquals("PHONE", r.getSource());
+		assertEquals(BigDecimal.ZERO, r.getPaidAmount());
+		assertEquals(PaymentStatus.UNPAID, r.getPaymentStatus());
+		assertEquals(ReservationStatus.PENDING, r.getStatus());
+		assertEquals(r.getCreatedAt(), r.getUpdateAt());
+		verify(payments, never()).save(any());
+	}
+
+	@Test
+	void confirmsReservationWhenDepositIsPaid() {
+		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4),
+				LocalDate.of(2030, 3, 6),1, 0, false, false, false, "   ",
+				"DIRECT", null, new BigDecimal("50"), "CARD", "test", false);
+		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
+		assertEquals(new BigDecimal("50"), r.getPaidAmount());
+		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
+		assertNull(r.getSpecialRequests());
+		verify(payments).save(any());
 	}
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
