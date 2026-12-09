@@ -234,6 +234,27 @@ class HotelManagerTest {
 		verify(reservations, never()).save(any());
 	}
 
+	@Test
+	void calculatePricesSummerWeekWithAllExtrasAndDiscounts() {
+		guest.setVip(true);
+		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0, true, true, true, null,
+				"DIRECT", "summer10", BigDecimal.ZERO, "CARD", "test", false);
+		assertEquals(new BigDecimal("1022.00"), r.getRoomAmount());
+		assertEquals(new BigDecimal("269"), r.getExtrasAmount());
+		assertEquals(new BigDecimal("302.84"), r.getDiscountAmount());
+		assertEquals(new BigDecimal("988.16"), r.getTotalAmount());
+	}
+
+	@Test
+	void calculatePricesShoulderSeasonWithoutExtrasOrDiscounts() {
+		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0, false, false, false, null,
+				"DIRECT", null, BigDecimal.ZERO, "CARD", "test", false);
+		assertEquals(new BigDecimal("240.00"), r.getRoomAmount());
+		assertEquals(new BigDecimal("0"), r.getExtrasAmount());
+		assertEquals(new BigDecimal("0.00"), r.getDiscountAmount());
+		assertEquals(new BigDecimal("240.00"), r.getTotalAmount());
+
+	}
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
@@ -250,5 +271,4 @@ class HotelManagerTest {
 		return r;
 
 	}
-
 }
