@@ -262,7 +262,7 @@ class HotelManagerTest {
 	void storesReservationDetailsWithoutDeposit() {
 		when(reservations.count()).thenReturn(41L);
 		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
-				1, 1, true, false, true " late arrival ", "PHONE", null, BigDecimal.ZERO, "CARD", "test", false);
+				1, 1, true, false, true, " late arrival ", "PHONE", null, BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals("RSV-" + r.getCreatedAt().format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-42", r.getCode());
 		assertSame(guest, r.getGuest());
 		assertSame(room, r.getRoom());
@@ -278,7 +278,7 @@ class HotelManagerTest {
 		assertEquals(BigDecimal.ZERO, r.getPaidAmount());
 		assertEquals(PaymentStatus.UNPAID, r.getPaymentStatus());
 		assertEquals(ReservationStatus.PENDING, r.getStatus());
-		assertEquals(r.getCreatedAt(), r.getUpdateAt());
+		assertEquals(r.getCreatedAt(), r.getUpdatedAt());
 		verify(payments, never()).save(any());
 	}
 
