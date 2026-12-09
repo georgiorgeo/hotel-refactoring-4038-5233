@@ -152,12 +152,10 @@ public class HotelManager {
 		if (hasDeposit)
 			recordPaymentInternal(r, deposit, paymentMethod, "DEPOSIT-" + r.getCode(), actor);
 
-		events.save(new HotelEvent("RESERVATION", r.getId(), "CREATED", actor,
-				"room=" + room.getNumber() + ", total=" + price.totalAmount(), now));
+		logEvent("RESERVATION", r.getId(), "CREATED", actor, "room=" + room.getNumber() + ", total=" + price.totalAmount(), now);
 
 		if (sendConfirmation)
-			outbox.add("TO=" + guest.getEmail() + "|SUBJECT=Reservation " + r.getCode() + "|BODY=Stay " + checkIn
-					+ " to " + checkOut + ", total EUR " + price.totalAmount());
+			sendEmail(guest.getEmail(), "Reservation " + r.getCode(), "Stay " + checkIn + " to " + checkOut + ", total EUR " + price.totalAmount());
 
 		return r;
 
@@ -282,6 +280,14 @@ public class HotelManager {
 		r.setCreatedAt(now);
 		r.setUpdatedAt(now);
 		return r;
+	}
+
+	private void logEvent(String entityType, Long entityId, String action, String actor, String details, LocalDateTime occurredAt) {
+		events.save(new HotelEvent(entityType, entityId, action, actor, details, occurredAt));
+	}
+
+	private void sendEmail(String to, String subject, String body) {
+		outbox.add("TO=" + to + "|SUBJECT=" + subject + "|BODY=" + body);
 	}
 
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
