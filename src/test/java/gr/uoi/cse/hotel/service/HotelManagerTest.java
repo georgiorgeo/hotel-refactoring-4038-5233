@@ -364,6 +364,65 @@ class HotelManagerTest {
 		verify(reservations, never()).save(any());
 	}
 
+	@Test
+	void rejectsUpdateToUnknownRoom() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(5L, 99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1,
+						0, false, false, false, null, "DIRECT", null, "test", false));
+		assertEquals("Room not found", e.getMessage());
+	}
+
+	@Test
+	void rejectsUpdateToInactiveRoomBeforeCheckingCapacity() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		room.setActive(false);
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.updateReservation(5L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2,
+						1, false, false, false, null, "DIRECT", null, "test", false));
+		assertEquals("Inactive room cannot be reserved", e.getMessage());
+	}
+
+	@Test
+	void rejectsUpdateOverRoomCapacity() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(5L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2,
+						1, false, false, false, null, "DIRECT", null, "test", false));
+		assertEquals("Guest count exceeds room capacity", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
+	@Test
+	void rejectsUpdateOverlappingAnotherReservation() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		LocalDate checkIn = LocalDate.now().plusDays(5);
+		LocalDate checkOut = LocalDate.now().plusDays(7);
+		Reservation other = mock(Reservation.class);
+		when(other.getId()).thenReturn(7L);
+		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(other));
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.updateReservation(5L, 1L, checkIn, checkOut, 1, 0, false, false, false, null, "DIRECT",
+						null, "test", false));
+		assertEquals("Room is not available for these dates", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
+	@Test
+	void allowsUpdateOverlappingOnlyItself() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		LocalDate checkIn = LocalDate.now().plusDays(5);
+		LocalDate checkOut = LocalDate.now().plusDays(7);
+		Reservation itself = mock(Reservation.class);
+		when(itself.getId()).thenReturn(5L);
+		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(itself));
+		assertDoesNotThrow(() -> manager.updateReservation(5L, 1L, checkIn, checkOut, 1, 0, false, false, false,
+				null, "DIRECT", null, "test", false));
+		verify(reservations).save(r);
+	}
+
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
