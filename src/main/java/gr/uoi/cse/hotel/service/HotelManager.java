@@ -138,7 +138,7 @@ public class HotelManager {
 		Guest guest = getGuest(guestId);
 		Room room = findReservableRoom(roomId, adults, children);
 
-		ensureRoomAvailable(roomId, checkIn, checkOut);
+		ensureRoomAvailable(roomId, checkIn, checkOut, null);
 
 		PriceBreakdown price = calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, promoCode, guest.isVip());
 
@@ -219,8 +219,8 @@ public class HotelManager {
 		return room;
 	}
 
-	private void ensureRoomAvailable(Long roomId, LocalDate checkIn, LocalDate checkOut) {
-		if(!reservations.overlapping(roomId, checkIn, checkOut).isEmpty())
+	private void ensureRoomAvailable(Long roomId, LocalDate checkIn, LocalDate checkOut, Long excludeId) {
+		if(reservations.overlapping(roomId, checkIn, checkOut).stream().anyMatch(x -> excludeId == null || !excludeId.equals(x.getId())))
 			throw new IllegalStateException("Room is not available for these dates");
 	}
 
@@ -313,14 +313,8 @@ public class HotelManager {
 		if (r.getStatus() == ReservationStatus.CHECKED_OUT || r.getStatus() == ReservationStatus.CANCELLED)
 			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
 
-		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
-		if (!room.isActive())
-			throw new IllegalStateException("Inactive room cannot be reserved");
-		if (adults + children > room.getCapacity())
-			throw new IllegalArgumentException("Guest count exceeds room capacity");
-
-		if (reservations.overlapping(roomId, checkIn, checkOut).stream().anyMatch(x -> !x.getId().equals(id)))
-			throw new IllegalStateException("Room is not available for these dates");
+		Room room = findReservableRoom(roomId, adults, children);
+		ensureRoomAvailable(roomId, checkIn, checkOut, id);
 
 		long nights = Duration.between(checkIn.atStartOfDay(), checkOut.atStartOfDay()).toDays();
 		BigDecimal roomAmount = BigDecimal.ZERO;
