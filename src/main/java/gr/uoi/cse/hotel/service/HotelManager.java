@@ -347,9 +347,9 @@ public class HotelManager {
 		applyChanges(r, room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, price);
 
 		reservations.save(r);
-		events.save(new HotelEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now()));
+		logEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now());
 		if (notifyGuest)
-			outbox.add("TO=" + r.getGuest().getEmail() + "|SUBJECT=Reservation updated|BODY=" + changes);
+			sendEmail(r.getGuest().getEmail(), "Reservation updated", changes);
 		return r;
 
 	}
