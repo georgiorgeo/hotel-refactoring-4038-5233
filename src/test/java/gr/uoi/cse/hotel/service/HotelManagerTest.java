@@ -422,6 +422,28 @@ class HotelManagerTest {
 		verify(reservations).save(r);
 	}
 
+	@Test
+	void repricesUpdatedSummerWeekWithAllExtrasAndDiscounts() {
+		guest.setVip(true);
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		Reservation r = manager.updateReservation(5L, 1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0,
+				true, true, true, null, "DIRECT", "summer10", "test", false);
+		assertEquals(new BigDecimal("1022.00"), r.getRoomAmount());
+		assertEquals(new BigDecimal("269"), r.getExtrasAmount());
+		assertEquals(new BigDecimal("302.84"), r.getDiscountAmount());
+		assertEquals(new BigDecimal("988.16"), r.getTotalAmount());
+	}
+
+	@Test
+	void repricesUpdatedJuneStayWithoutExtrasOrDiscounts() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		Reservation r = manager.updateReservation(5L, 1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0,
+				false, false, false, null, "DIRECT", null, "test", false);
+		assertEquals(new BigDecimal("240.00"), r.getRoomAmount());
+		assertEquals(new BigDecimal("0"), r.getExtrasAmount());
+		assertEquals(new BigDecimal("0.00"), r.getDiscountAmount());
+		assertEquals(new BigDecimal("240.00"), r.getTotalAmount());
+	}
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
