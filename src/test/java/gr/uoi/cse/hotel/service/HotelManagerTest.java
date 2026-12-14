@@ -486,6 +486,30 @@ class HotelManagerTest {
 		verify(reservations).save(r);
 	}
 
+	@Test
+	void logsUpdateEventAndNotifiesGuest() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		manager.updateReservation(5L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false,
+				false, null, "DIRECT", null, "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("RESERVATION", event.getValue().getEntityType());
+		assertEquals(5L, event.getValue().getEntityId());
+		assertEquals("UPDATED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation updated|BODY=" + event.getValue().getDetails()),
+				manager.outbox());
+	}
+
+	@Test
+	void doesNotNotifyGuestWhenNotRequested() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		manager.updateReservation(5L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false,
+				false, null, "DIRECT", null, "anna", false);
+		assertTrue(manager.outbox().isEmpty());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
