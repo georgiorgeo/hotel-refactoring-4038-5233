@@ -315,6 +315,55 @@ class HotelManagerTest {
 		assertTrue(manager.outbox().isEmpty());
 	}
 
+	@Test
+	void reportsUnknownReservationBeforeValidatingUpdateFields() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(99L, null, null, null, 0, -1, false, false, false, null, null, null,
+						"test", false));
+		assertEquals("Reservation not found", e.getMessage());
+	}
+
+	@Test
+	void reportsAllMissingAndInvalidUpdateFieldsInOrder() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(5L, null, null, null, 0, -1, false, false, false, "x".repeat(1001),
+						"WEB", null, "test", false));
+		assertEquals("Room is required; Check-in date is required; Check-out date is required; "
+				+ "At least one adult is required; Children cannot be negative; "
+				+ "Special requests must not exceed 1000 characters; A valid source is required", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
+	@Test
+	void reportsUpdateDateOrderAndPastArrivalTogether() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(5L, 1L, LocalDate.now().minusDays(1), LocalDate.now().minusDays(2), 1,
+						0, false, false, false, null, "DIRECT", null, "test", false));
+		assertEquals("Check-out must be after check-in; Check-in cannot be in the past", e.getMessage());
+	}
+
+	@Test
+	void validatesUpdateFieldsBeforeCheckingStatus() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CANCELLED, new BigDecimal("200"))));
+		assertThrows(IllegalArgumentException.class,
+				() -> manager.updateReservation(5L, null, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1,
+						0, false, false, false, null, "DIRECT", null, "test", false));
+	}
+
+	@Test
+	void rejectsEditingCheckedOutOrCancelledReservation() {
+		for (ReservationStatus status : List.of(ReservationStatus.CHECKED_OUT, ReservationStatus.CANCELLED)) {
+			when(reservations.findById(5L)).thenReturn(Optional.of(reservation(status, new BigDecimal("200"))));
+			IllegalStateException e = assertThrows(IllegalStateException.class,
+					() -> manager.updateReservation(5L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
+							1, 0, false, false, false, null, "DIRECT", null, "test", false));
+			assertEquals("Completed or cancelled reservation cannot be edited", e.getMessage());
+		}
+		verify(reservations, never()).save(any());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
@@ -330,4 +379,6 @@ class HotelManagerTest {
 		return r;
 
 	}
+
+
 }
