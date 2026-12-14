@@ -128,7 +128,7 @@ public class HotelManager {
 
 	}
 
-	// cs: 1. long method 2. long parameter list
+	// cs: 1. long parameter list
 	public Reservation createReservation(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
 			int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
 			String source, String promoCode, BigDecimal deposit, String paymentMethod, String actor,
@@ -161,13 +161,20 @@ public class HotelManager {
 
 	}
 
-	private void validateReservationInput(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut,
+	private void validateReservationInput(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults, int children, String specialRequests, String source) {
+
+		List<String> errors = new ArrayList<>();
+		if (guestId == null)
+			errors.add("Guest is required");
+		errors.addAll(stayInputErrors(roomId, checkIn, checkOut, adults, children, specialRequests, source));
+		throwIfInvalid(errors);
+	}
+
+	private List<String> stayInputErrors(Long roomId, LocalDate checkIn, LocalDate checkOut,
 										  int adults, int children, String specialRequests, String source)
 	{
 		List<String> errors = new ArrayList<>();
 
-		if (guestId == null)
-			errors.add("Guest is required");
 		if (roomId == null)
 			errors.add("Room is required");
 
@@ -193,6 +200,10 @@ public class HotelManager {
 		if (source == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(source))
 			errors.add("A valid source is required");
 
+		return errors;
+	}
+
+	private void throwIfInvalid(List<String> errors) {
 		if (!errors.isEmpty())
 			throw new IllegalArgumentException(String.join("; ", errors));
 	}
@@ -296,31 +307,9 @@ public class HotelManager {
 			String source, String promoCode, String actor, boolean notifyGuest) {
 
 		Reservation r = getReservation(id);
-		List<String> errors = new ArrayList<>();
 
-		if (roomId == null)
-			errors.add("Room is required");
-		if (checkIn == null)
-			errors.add("Check-in date is required");
-		if (checkOut == null)
-			errors.add("Check-out date is required");
+		throwIfInvalid(stayInputErrors(roomId, checkIn, checkOut, adults, children, specialRequests, source));
 
-		if (checkIn != null && checkOut != null && !checkOut.isAfter(checkIn))
-			errors.add("Check-out must be after check-in");
-		if (checkIn != null && checkIn.isBefore(LocalDate.now()))
-			errors.add("Check-in cannot be in the past");
-
-		if (adults < 1)
-			errors.add("At least one adult is required");
-		if (children < 0)
-			errors.add("Children cannot be negative");
-		if (specialRequests != null && specialRequests.length() > 1000)
-			errors.add("Special requests must not exceed 1000 characters");
-		if (source == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(source))
-			errors.add("A valid source is required");
-
-		if (!errors.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", errors));
 		if (r.getStatus() == ReservationStatus.CHECKED_OUT || r.getStatus() == ReservationStatus.CANCELLED)
 			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
 
