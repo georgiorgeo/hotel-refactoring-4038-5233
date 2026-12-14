@@ -293,6 +293,31 @@ public class HotelManager {
 		return r;
 	}
 
+	private String describeChanges(Reservation r, Room room, LocalDate checkIn, LocalDate checkOut, PriceBreakdown price) {
+		return "room=" + r.getRoom().getNumber() + "->" + room.getNumber() + ", dates=" + r.getCheckInDate()
+				+ "/" + r.getCheckOutDate() + "->" + checkIn + "/" + checkOut + ", total=" + r.getTotalAmount() + "->"
+				+ price.totalAmount();
+	}
+
+	private void applyChanges(Reservation r, Room room, LocalDate checkIn, LocalDate checkOut,
+							  int adults, int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests, String source, PriceBreakdown price) {
+		r.setRoom(room);
+		r.setCheckInDate(checkIn);
+		r.setCheckOutDate(checkOut);
+		r.setAdults(adults);
+		r.setChildren(children);
+		r.setBreakfast(breakfast);
+		r.setParking(parking);
+		r.setAirportTransfer(airportTransfer);
+		r.setSpecialRequests(clean(specialRequests));
+		r.setSource(source);
+		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
+		r.setExtrasAmount(price.extrasAmount());
+		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
+		r.setTotalAmount(price.totalAmount());
+		r.setUpdatedAt(LocalDateTime.now());
+	}
+
 	private void logEvent(String entityType, Long entityId, String action, String actor, String details, LocalDateTime occurredAt) {
 		events.save(new HotelEvent(entityType, entityId, action, actor, details, occurredAt));
 	}
@@ -318,25 +343,9 @@ public class HotelManager {
 
 		PriceBreakdown price = calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, promoCode, r.getGuest().isVip());
 
-		String changes = "room=" + r.getRoom().getNumber() + "->" + room.getNumber() + ", dates=" + r.getCheckInDate()
-				+ "/" + r.getCheckOutDate() + "->" + checkIn + "/" + checkOut + ", total=" + r.getTotalAmount() + "->"
-				+ price.totalAmount();
+		String changes = describeChanges(r, room, checkIn, checkOut, price);
+		applyChanges(r, room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, price);
 
-		r.setRoom(room);
-		r.setCheckInDate(checkIn);
-		r.setCheckOutDate(checkOut);
-		r.setAdults(adults);
-		r.setChildren(children);
-		r.setBreakfast(breakfast);
-		r.setParking(parking);
-		r.setAirportTransfer(airportTransfer);
-		r.setSpecialRequests(clean(specialRequests));
-		r.setSource(source);
-		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setExtrasAmount(price.extrasAmount());
-		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setTotalAmount(price.totalAmount());
-		r.setUpdatedAt(LocalDateTime.now());
 		reservations.save(r);
 		events.save(new HotelEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now()));
 		if (notifyGuest)
