@@ -445,6 +445,47 @@ class HotelManagerTest {
 		assertEquals(new BigDecimal("240.00"), r.getTotalAmount());
 	}
 
+	@Test
+	void describesOldAndNewValuesOfUpdate() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		LocalDate oldCheckIn = r.getCheckInDate();
+		LocalDate oldCheckOut = r.getCheckOutDate();
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		when(rooms.findById(2L)).thenReturn(Optional.of(new Room("201", RoomType.DOUBLE, 3, new BigDecimal("150"))));
+		manager.updateReservation(5L, 2L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false,
+				false, null, "DIRECT", null, "test", false);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("room=102->201, dates=" + oldCheckIn + "/" + oldCheckOut
+				+ "->2030-03-04/2030-03-06, total=200->300.00", event.getValue().getDetails());
+	}
+
+	@Test
+	void appliesNewValuesAndKeepsTheRest() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		Room newRoom = new Room("201", RoomType.DOUBLE, 3, new BigDecimal("150"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		when(rooms.findById(2L)).thenReturn(Optional.of(newRoom));
+		manager.updateReservation(5L, 2L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 2, 1, true, false,
+				true, "  quiet room  ", "AGENCY", null, "test", false);
+		assertSame(newRoom, r.getRoom());
+		assertEquals(LocalDate.of(2030, 3, 4), r.getCheckInDate());
+		assertEquals(LocalDate.of(2030, 3, 6), r.getCheckOutDate());
+		assertEquals(2, r.getAdults());
+		assertEquals(1, r.getChildren());
+		assertTrue(r.isBreakfast());
+		assertFalse(r.isParking());
+		assertTrue(r.isAirportTransfer());
+		assertEquals("quiet room", r.getSpecialRequests());
+		assertEquals("AGENCY", r.getSource());
+		assertNotNull(r.getUpdatedAt());
+		assertSame(guest, r.getGuest());
+		assertEquals("RSV-X", r.getCode());
+		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
+		assertEquals(BigDecimal.ZERO, r.getPaidAmount());
+		verify(reservations).save(r);
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
