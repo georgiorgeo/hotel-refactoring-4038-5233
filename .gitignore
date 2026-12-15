@@ -7,4 +7,12 @@ out/
 *.iml
 
 # Eclipse workspace metadata (not project config)
-.metadata/
+.metadata/.settings/
+.classpath
+.project
+.idea/
+target/
+
+.settings/
+.classpath
+.project
