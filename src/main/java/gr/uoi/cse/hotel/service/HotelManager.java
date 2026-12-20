@@ -368,13 +368,9 @@ public class HotelManager {
 		BigDecimal fee = waiveFee ? BigDecimal.ZERO : calculateCancellationFee(r);
 
 		BigDecimal refundAmount = r.getPaidAmount().subtract(fee).max(BigDecimal.ZERO);
-		if (refund && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-			payments.save(new Payment(r, refundAmount.negate(), "REFUND", "CANCEL-" + r.getCode(), LocalDateTime.now(),
-					true));
-			r.setPaidAmount(r.getPaidAmount().subtract(refundAmount));
-			r.setPaymentStatus(PaymentStatus.REFUNDED);
 
-		}
+		if (refund && refundAmount.compareTo(BigDecimal.ZERO) > 0)
+			issueRefund(r, refundAmount);
 
 		r.setStatus(ReservationStatus.CANCELLED);
 		r.setUpdatedAt(LocalDateTime.now());
@@ -402,6 +398,12 @@ public class HotelManager {
 	private BigDecimal oneNightPrice(Reservation r) {
 		long nights = Math.max(1, Duration.between(r.getCheckInDate().atStartOfDay(), r.getCheckOutDate().atStartOfDay()).toDays());
 		return r.getRoomAmount().divide(new BigDecimal(nights), 2, RoundingMode.HALF_UP);
+	}
+
+	private void issueRefund(Reservation r, BigDecimal amount) {
+		payments.save(new Payment(r, amount.negate(), "REFUND", "CANCEL-" + r.getCode(), LocalDateTime.now(), true));
+		r.setPaidAmount(r.getPaidAmount().subtract(amount));
+		r.setPaymentStatus(PaymentStatus.REFUNDED);
 	}
 
 	public Reservation checkIn(Long id, int actualAdults, int actualChildren, String documentNumber,
