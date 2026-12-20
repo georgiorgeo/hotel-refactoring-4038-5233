@@ -408,11 +408,10 @@ public class HotelManager {
 		reservations.save(r);
 		guests.save(r.getGuest());
 		rooms.save(r.getRoom());
-		events.save(new HotelEvent("RESERVATION", id, "CHECKED_IN", actor,
-				"guests=" + (actualAdults + actualChildren) + ", notes=" + clean(notes), LocalDateTime.now()));
+		logEvent("RESERVATION", id, "CHECKED_IN", actor,
+				"guests=" + (actualAdults + actualChildren) + ", notes=" + clean(notes), LocalDateTime.now());
 		if (sendWelcome)
-			outbox.add("TO=" + r.getGuest().getEmail() + "|SUBJECT=Welcome|BODY=Welcome to our hotel. Room "
-					+ r.getRoom().getNumber());
+			sendEmail(r.getGuest().getEmail(), "Welcome", "Welcome to our hotel. Room " + r.getRoom().getNumber());
 		return r;
 
 	}
@@ -440,11 +439,11 @@ public class HotelManager {
 		reservations.save(r);
 		rooms.save(r.getRoom());
 		guests.save(r.getGuest());
-		events.save(new HotelEvent("RESERVATION", id, "CHECKED_OUT", actor,
-				"extra charges=" + charges + ", total=" + r.getTotalAmount(), LocalDateTime.now()));
+		logEvent("RESERVATION", id, "CHECKED_OUT", actor,
+				"extra charges=" + charges + ", total=" + r.getTotalAmount(), LocalDateTime.now());
 		if (emailInvoice)
-			outbox.add("TO=" + r.getGuest().getEmail() + "|SUBJECT=Invoice " + r.getCode() + "|BODY=Total EUR "
-					+ r.getTotalAmount() + ", paid EUR " + r.getPaidAmount());
+			sendEmail(r.getGuest().getEmail(),
+					"Invoice " + r.getCode(), "Total EUR " + r.getTotalAmount() + ", paid EUR " + r.getPaidAmount());
 		return r;
 
 	}
