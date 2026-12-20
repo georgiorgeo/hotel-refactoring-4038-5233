@@ -483,21 +483,9 @@ public class HotelManager {
 
 	public Guest createGuest(String firstName, String lastName, String email, String phone, String country,
 			String documentNumber, boolean vip, String actor, boolean sendWelcome) {
-		List<String> e = new ArrayList<>();
-		if (firstName == null || firstName.trim().length() < 2)
-			e.add("First name must contain at least 2 characters");
-		if (lastName == null || lastName.trim().length() < 2)
-			e.add("Last name must contain at least 2 characters");
-		if (email == null || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-			e.add("Valid email is required");
-		if (email != null && guests.findByEmailIgnoreCase(email.trim()).isPresent())
-			e.add("Email already registered");
-		if (phone != null && !phone.isBlank() && !phone.matches("[+0-9 ()-]{7,25}"))
-			e.add("Invalid phone");
-		if (country == null || country.isBlank())
-			e.add("Country is required");
-		if (!e.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", e));
+
+		throwIfInvalid(guestInputErrors(firstName, lastName, email, phone, country, null));
+
 		Guest g = new Guest(firstName.trim(), lastName.trim(), email.trim().toLowerCase(), clean(phone), country.trim(),
 				clean(documentNumber));
 		g.setVip(vip);
@@ -513,22 +501,9 @@ public class HotelManager {
 	public Guest updateGuest(Long id, String firstName, String lastName, String email, String phone, String country,
 			String documentNumber, boolean vip, String actor, boolean sendNotice) {
 		Guest g = getGuest(id);
-		List<String> e = new ArrayList<>();
-		if (firstName == null || firstName.trim().length() < 2)
-			e.add("First name must contain at least 2 characters");
-		if (lastName == null || lastName.trim().length() < 2)
-			e.add("Last name must contain at least 2 characters");
-		if (email == null || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-			e.add("Valid email is required");
-		Optional<Guest> old = email == null ? Optional.empty() : guests.findByEmailIgnoreCase(email.trim());
-		if (old.isPresent() && !old.get().getId().equals(id))
-			e.add("Email already registered");
-		if (phone != null && !phone.isBlank() && !phone.matches("[+0-9 ()-]{7,25}"))
-			e.add("Invalid phone");
-		if (country == null || country.isBlank())
-			e.add("Country is required");
-		if (!e.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", e));
+
+		throwIfInvalid(guestInputErrors(firstName, lastName, email, phone, country, id));
+
 		String changes = g.getEmail() + "->" + email;
 		g.setFirstName(firstName.trim());
 		g.setLastName(lastName.trim());
@@ -543,6 +518,26 @@ public class HotelManager {
 			outbox.add("TO=" + g.getEmail() + "|SUBJECT=Profile updated|BODY=Your guest profile was updated");
 		return g;
 
+	}
+
+	private List<String> guestInputErrors(String firstName, String lastName,
+										  String email, String phone, String country, Long excludeId) {
+		List<String> errors = new ArrayList<>();
+		if (firstName == null || firstName.trim().length() < 2)
+			errors.add("First name must contain at least 2 characters");
+		if (lastName == null || lastName.trim().length() < 2)
+			errors.add("Last name must contain at least 2 characters");
+		if (email == null || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
+			errors.add("Valid email is required");
+		if (email != null && guests.findByEmailIgnoreCase(email.trim())
+				.filter(x -> excludeId == null || !excludeId.equals(x.getId())).isPresent())
+			errors.add("Email already registered");
+		if (phone != null && !phone.isBlank() && !phone.matches("[+0-9 ()-]{7,25}"))
+			errors.add("Invalid phone");
+		if (country == null || country.isBlank())
+			errors.add("Country is required");
+
+		return errors;
 	}
 
 	public String managementReport(LocalDate from, LocalDate to, boolean includeCancelled, boolean details,
