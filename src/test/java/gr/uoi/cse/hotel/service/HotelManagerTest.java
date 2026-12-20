@@ -2,6 +2,7 @@ package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.repository.*;
+import net.bytebuddy.asm.Advice;
 import net.bytebuddy.pool.TypePool;
 import org.junit.jupiter.api.*;
 import org.mockito.*;
@@ -776,6 +777,42 @@ class HotelManagerTest {
 		assertEquals("reservation=RSV-X, amount=50", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
 		assertEquals(List.of("TO=maria@example.com|SUBJECT=Payment receipt|BODY=Received EUR 50 for RSV-X"), manager.outbox());
+	}
+
+	@Test
+	void reportsPeriodSummaryAndLogsReport() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.of(2027, 2, 1));
+		r.setCheckOutDate(LocalDate.of(2027, 2, 4));
+		when(reservations.findAllByOrderByCheckInDateDesc()).thenReturn(List.of(r));
+		String report = manager.managementReport(LocalDate.of(2027, 2, 1),
+				LocalDate.of(2027, 2, 28), false, false, "TEXT");
+		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 1\nRoom nights: 3\n"
+					+ "Revenue: EUR 200\n", report);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("REPORT", event.getValue().getEntityType());
+		assertNull(event.getValue().getEntityId());
+		assertEquals("GENERATED", event.getValue().getAction());
+		assertEquals("manager", event.getValue().getActor());
+		assertEquals("period=2027-02-01/2027-02-28, rows=1",
+				event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+	}
+
+	@Test
+	void marksRoomCleanAndLogsIt() {
+		room.setClean(false);
+		manager.markRoomClean(1L, true, "eleni");
+		assertTrue(room.isClean());
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("ROOM", event.getValue().getEntityType());
+		assertEquals(1L, event.getValue().getEntityId());
+		assertEquals("CLEANED", event.getValue().getAction());
+		assertEquals("eleni", event.getValue().getActor());
+		assertEquals("room=102", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
 	}
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
