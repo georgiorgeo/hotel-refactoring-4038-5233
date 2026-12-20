@@ -723,6 +723,42 @@ class HotelManagerTest {
 		assertEquals(List.of("TO=maria.new@example.com|SUBJECT=Profile updated|BODY=Your guest profile was updated"), manager.outbox());
 	}
 
+	@Test
+	void logsCheckInAndWelcomesGuest() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now());
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.checkIn(5L, 2, 0, "AB12345", true,
+				" late arrival ", "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("RESERVATION", event.getValue().getEntityType());
+		assertEquals(5L, event.getValue().getEntityId());
+		assertEquals("CHECKED_IN", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("guests=2, notes=late arrival", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Welcome|BODY=Welcome to our hotel. Room 102"), manager.outbox());
+	}
+
+	@Test
+	void logsCheckOutAndEmailsInvoice() {
+		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
+		r.setPaidAmount(new BigDecimal("215"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.checkOut(5L, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD",
+				"REF-1", "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("RESERVATION", event.getValue().getEntityType());
+		assertEquals(5L, event.getValue().getEntityId());
+		assertEquals("CHECKED_OUT", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("extra charges=15, total=215", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Invoice RSV-X|BODY=Total EUR 215, paid EUR 215"), manager.outbox());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
