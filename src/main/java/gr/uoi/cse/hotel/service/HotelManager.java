@@ -90,41 +90,7 @@ public class HotelManager {
 		if (adults < 1 || adults + children > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
 
-		long nights = Duration.between(checkIn.atStartOfDay(), checkOut.atStartOfDay()).toDays();
-		BigDecimal roomAmount = BigDecimal.ZERO;
-
-		for (int i = 0; i < nights; i++) {
-			LocalDate day = checkIn.plusDays(i);
-			BigDecimal rate = room.getBasePrice();
-			int month = day.getMonthValue();
-			if (month == 7 || month == 8)
-				rate = rate.multiply(new BigDecimal("1.40"));
-			else if (month == 6 || month == 9)
-				rate = rate.multiply(new BigDecimal("1.20"));
-			if (day.getDayOfWeek() == DayOfWeek.FRIDAY || day.getDayOfWeek() == DayOfWeek.SATURDAY)
-				rate = rate.multiply(new BigDecimal("1.15"));
-			roomAmount = roomAmount.add(rate);
-
-		}
-
-		BigDecimal extras = BigDecimal.ZERO;
-		if (breakfast)
-			extras = extras.add(new BigDecimal(12 * (adults + children) * nights));
-		if (parking)
-			extras = extras.add(new BigDecimal(8 * nights));
-		if (transfer)
-			extras = extras.add(new BigDecimal("45"));
-
-		BigDecimal subtotal = roomAmount.add(extras);
-		BigDecimal discount = BigDecimal.ZERO;
-		if (vip)
-			discount = discount.add(subtotal.multiply(new BigDecimal("0.10")));
-		if ("SUMMER10".equalsIgnoreCase(promoCode))
-			discount = discount.add(roomAmount.multiply(new BigDecimal("0.10")));
-		if (nights >= 7)
-			discount = discount.add(roomAmount.multiply(new BigDecimal("0.07")));
-
-		return subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
+		return calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, transfer, promoCode, vip).totalAmount();
 
 	}
 
