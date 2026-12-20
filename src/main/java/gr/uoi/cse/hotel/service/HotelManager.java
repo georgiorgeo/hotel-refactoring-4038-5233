@@ -206,7 +206,7 @@ public class HotelManager {
     private PriceBreakdown calculatePrice(Room room, LocalDate checkIn, LocalDate checkOut, int adults, int children,
                                           boolean breakfast, boolean parking, boolean airportTransfer, String promoCode, boolean vip) {
 
-        long nights = Duration.between(checkIn.atStartOfDay(), checkOut.atStartOfDay()).toDays();
+        long nights = daysBetween(checkIn, checkOut);
         BigDecimal roomAmount = BigDecimal.ZERO;
 
         for (int i = 0; i < nights; i++) {
@@ -363,7 +363,7 @@ public class HotelManager {
 	}
 
 	private BigDecimal calculateCancellationFee(Reservation r) {
-		long daysUntilCheckIn = Duration.between(LocalDate.now().atStartOfDay(), r.getCheckInDate().atStartOfDay()).toDays();
+		long daysUntilCheckIn = daysBetween(LocalDate.now(), r.getCheckInDate());
 		if (daysUntilCheckIn < 1)
 			return r.getTotalAmount();
 		if (daysUntilCheckIn < 3)
@@ -374,7 +374,7 @@ public class HotelManager {
 	}
 
 	private BigDecimal oneNightPrice(Reservation r) {
-		long nights = Math.max(1, Duration.between(r.getCheckInDate().atStartOfDay(), r.getCheckOutDate().atStartOfDay()).toDays());
+		long nights = Math.max(1, daysBetween(r.getCheckInDate(), r.getCheckOutDate()));
 		return r.getRoomAmount().divide(new BigDecimal(nights), 2, RoundingMode.HALF_UP);
 	}
 
@@ -548,8 +548,7 @@ public class HotelManager {
 		BigDecimal revenue = list.stream().filter(r -> r.getStatus() != ReservationStatus.CANCELLED)
 				.map(Reservation::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
 		long nights = list.stream().mapToLong(
-				r -> Duration.between(r.getCheckInDate().atStartOfDay(), r.getCheckOutDate().atStartOfDay()).toDays())
-				.sum();
+				r -> daysBetween(r.getCheckInDate(), r.getCheckOutDate())).sum();
 		StringBuilder b = new StringBuilder();
 		if ("CSV".equalsIgnoreCase(format)) {
 			b.append("code,guest,room,arrival,status,total\n");
@@ -598,6 +597,10 @@ public class HotelManager {
 
 	private Room getRoom(Long id) {
 		return rooms.findById(id).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+	}
+
+	private long daysBetween(LocalDate from, LocalDate to) {
+		return Duration.between(from.atStartOfDay(), to.atStartOfDay()).toDays();
 	}
 
 	public List<Room> allRooms() {
