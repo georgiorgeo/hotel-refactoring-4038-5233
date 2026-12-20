@@ -759,6 +759,25 @@ class HotelManagerTest {
 		assertEquals(List.of("TO=maria@example.com|SUBJECT=Invoice RSV-X|BODY=Total EUR 215, paid EUR 215"), manager.outbox());
 	}
 
+	@Test
+	void logsPaymentAndSendsReceipt() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		Payment saved = mock(Payment.class);
+		when(saved.getId()).thenReturn(7L);
+		when(payments.save(any())).thenReturn(saved);
+		manager.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("PAYMENT", event.getValue().getEntityType());
+		assertEquals(7L, event.getValue().getEntityId());
+		assertEquals("RECEIVED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("reservation=RSV-X, amount=50", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Payment receipt|BODY=Received EUR 50 for RSV-X"), manager.outbox());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
