@@ -97,7 +97,7 @@ public class HotelManager {
 		if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn))
 			throw new IllegalArgumentException("Check-out must be after check-in");
 
-		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+		Room room = getRoom(roomId);
 
 		if (adults < 1 || adults + children > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
@@ -187,7 +187,8 @@ public class HotelManager {
 	}
 
 	private Room findReservableRoom(Long roomId, int adults, int children) {
-		Room room = rooms.findById(roomId).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+
+		Room room = getRoom(roomId);
 
 		if (!room.isActive())
 			throw new IllegalStateException("Inactive room cannot be reserved");
@@ -568,20 +569,21 @@ public class HotelManager {
 							.append(r.getTotalAmount()).append('\n');
 
 		}
-		events.save(new HotelEvent("REPORT", null, "GENERATED", "manager",
-				"period=" + from + "/" + to + ", rows=" + list.size(), LocalDateTime.now()));
+		logEvent("REPORT", null, "GENERATED", "manager",
+				"period=" + from + "/" + to + ", rows=" + list.size(), LocalDateTime.now());
 		return b.toString();
 
 	}
 
 	public void markRoomClean(Long id, boolean inspected, String employee) {
-		Room r = rooms.findById(id).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+
+		Room r = getRoom(id);
+
 		if (!inspected)
 			throw new IllegalArgumentException("Room inspection is required");
 		r.setClean(true);
 		rooms.save(r);
-		events.save(new HotelEvent("ROOM", id, "CLEANED", employee, "room=" + r.getNumber(), LocalDateTime.now()));
-
+		logEvent("ROOM", id, "CLEANED", employee, "room=" + r.getNumber(), LocalDateTime.now());
 	}
 
 	public Reservation getReservation(Long id) {
@@ -592,6 +594,10 @@ public class HotelManager {
 	public Guest getGuest(Long id) {
 		return guests.findById(id).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
 
+	}
+
+	private Room getRoom(Long id) {
+		return rooms.findById(id).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 	}
 
 	public List<Room> allRooms() {
