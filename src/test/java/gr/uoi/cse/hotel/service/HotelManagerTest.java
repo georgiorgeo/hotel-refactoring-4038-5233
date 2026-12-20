@@ -2,6 +2,7 @@ package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.repository.*;
+import net.bytebuddy.pool.TypePool;
 import org.junit.jupiter.api.*;
 import org.mockito.*;
 import java.math.BigDecimal;
@@ -642,6 +643,49 @@ class HotelManagerTest {
 		BigDecimal result = manager.quoteReservation(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0,
 				false, false, false, "summer10", false);
 		assertEquals(new BigDecimal("180.00"), result);
+	}
+
+	@Test
+	void reportsAllInvalidGuestFieldsInOrderOnCreate() {
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createGuest(" A ", null, null, "abc", " ", null, false, "anna", false));
+		assertEquals("First name must contain at least 2 characters; Last name must contain at least 2 characters; "
+				+ "Valid email is required; Invalid phone; Country is required", e.getMessage());
+	}
+
+	@Test
+	void createsGuestWithoutPhone() {
+		assertDoesNotThrow(() -> manager.createGuest("Nikos", "Papas", "nikos@example.com", null,
+				"Greece", null, false, "anna", false));
+	}
+
+	@Test
+	void rejectsEmailAlreadyRegisteredOnCreate() {
+		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(guest));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createGuest("Nikos", "Papas", "maria@example.com", null,
+						"Greece", null, false, "anna", false));
+		assertEquals("Email already registered", e.getMessage());
+	}
+
+	@Test
+	void allowsGuestToKeepOwnEmailOnUpdate() {
+		Guest same = mock(Guest.class);
+		when(same.getId()).thenReturn(1L);
+		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(same));
+		assertDoesNotThrow(() -> manager.updateGuest(1L, "Maria", "Doe", "maria@example.com",
+				"", "Greece", null, false, "anna", false));
+	}
+
+	@Test
+	void rejectsEmailOfAnotherGuestOnUpdate() {
+		Guest other = mock(Guest.class);
+		when(other.getId()).thenReturn(7L);
+		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(other));
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.updateGuest(1L, "Maria", "Doe", "maria@example.com", null,
+						"Greece", null, false, "anna", false));
+		assertEquals("Email already registered", e.getMessage());
 	}
 
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
