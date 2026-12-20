@@ -605,6 +605,31 @@ class HotelManagerTest {
 		assertTrue(manager.outbox().get(0).endsWith("refund EUR 0"));
 	}
 
+	@Test
+	void logsCancellationEventAndNotifiesGuest() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now().plusDays(2));
+		r.setPaidAmount(new BigDecimal("150"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.cancelReservation(5L, " changed plans ", false, true, "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("RESERVATION", event.getValue().getEntityType());
+		assertEquals(5L, event.getValue().getEntityId());
+		assertEquals("CANCELLED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("reason=changed plans, fee=100.00, refund=50.00", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation cancelled|BODY=Cancellation fee EUR 100.00, refund EUR 50.00"), manager.outbox());
+	}
+
+	@Test
+	void doesNotNotifyGuestOfCancellationWhenNotRequested() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
+		manager.cancelReservation(5L, "changed plans", false, true, "anna", false);
+		assertTrue(manager.outbox().isEmpty());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
