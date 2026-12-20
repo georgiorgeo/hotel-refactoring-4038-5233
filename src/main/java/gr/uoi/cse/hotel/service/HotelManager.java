@@ -490,10 +490,10 @@ public class HotelManager {
 				clean(documentNumber));
 		g.setVip(vip);
 		g = guests.save(g);
-		events.save(new HotelEvent("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" + vip,
-				LocalDateTime.now()));
+		logEvent("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" +
+					vip, LocalDateTime.now());
 		if (sendWelcome)
-			outbox.add("TO=" + g.getEmail() + "|SUBJECT=Welcome|BODY=Welcome " + g.getFirstName());
+			sendEmail(g.getEmail(), "Welcome", "Welcome " + g.getFirstName());
 		return g;
 
 	}
@@ -513,9 +513,9 @@ public class HotelManager {
 		g.setDocumentNumber(clean(documentNumber));
 		g.setVip(vip);
 		guests.save(g);
-		events.save(new HotelEvent("GUEST", id, "UPDATED", actor, changes, LocalDateTime.now()));
+		logEvent("GUEST", id, "UPDATED", actor, changes, LocalDateTime.now());
 		if (sendNotice)
-			outbox.add("TO=" + g.getEmail() + "|SUBJECT=Profile updated|BODY=Your guest profile was updated");
+			sendEmail(g.getEmail(), "Profile updated", "Your guest profile was updated");
 		return g;
 
 	}
