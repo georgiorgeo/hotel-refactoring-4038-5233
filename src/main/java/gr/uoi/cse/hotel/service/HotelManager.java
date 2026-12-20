@@ -453,10 +453,8 @@ public class HotelManager {
 		Reservation r = getReservation(id);
 		Payment p = recordPaymentInternal(r, amount, method, reference, actor);
 		if (sendReceipt)
-			outbox.add("TO=" + r.getGuest().getEmail() + "|SUBJECT=Payment receipt|BODY=Received EUR " + amount
-					+ " for " + r.getCode());
+			sendEmail(r.getGuest().getEmail(), "Payment receipt", "Received EUR " + amount + " for " + r.getCode());
 		return p;
-
 	}
 
 	private Payment recordPaymentInternal(Reservation r, BigDecimal amount, String method, String reference,
@@ -474,8 +472,8 @@ public class HotelManager {
 		if (r.getStatus() == ReservationStatus.PENDING)
 			r.setStatus(ReservationStatus.CONFIRMED);
 		reservations.save(r);
-		events.save(new HotelEvent("PAYMENT", p.getId(), "RECEIVED", actor,
-				"reservation=" + r.getCode() + ", amount=" + amount, LocalDateTime.now()));
+		logEvent("PAYMENT", p.getId(), "RECEIVED", actor,
+				"reservation=" + r.getCode() + ", amount=" + amount, LocalDateTime.now());
 		return p;
 
 	}
