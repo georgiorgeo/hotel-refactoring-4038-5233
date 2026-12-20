@@ -555,6 +555,56 @@ class HotelManagerTest {
 		assertEquals("0", cancellationFee(0, 4, true));
 	}
 
+	@Test
+	void refundsWhatWasPaidAboveTheFee() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now().plusDays(2));
+		r.setPaidAmount(new BigDecimal("150"));
+		r.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.cancelReservation(5L, "changed plans", false, true, "test", true);
+		ArgumentCaptor<Payment> payment = ArgumentCaptor.forClass(Payment.class);
+		verify(payments).save(payment.capture());
+		assertSame(r, payment.getValue().getReservation());
+		assertEquals(new BigDecimal("-50.00"), payment.getValue().getAmount());
+		assertEquals("REFUND", payment.getValue().getMethod());
+		assertEquals("CANCEL-RSV-X", payment.getValue().getReference());
+		assertTrue(payment.getValue().isRefund());
+		assertEquals(new BigDecimal("100.00"), r.getPaidAmount());
+		assertEquals(PaymentStatus.REFUNDED, r.getPaymentStatus());
+		assertEquals(ReservationStatus.CANCELLED, r.getStatus());
+		assertTrue(manager.outbox().get(0).endsWith("Cancellation fee EUR 100.00, refund EUR 50.00"));
+		verify(reservations).save(r);
+	}
+
+	@Test
+	void keepsPaymentWhenRefundIsNotRequested() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now().plusDays(2));
+		r.setPaidAmount(new BigDecimal("150"));
+		r.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.cancelReservation(5L, "changed plans", false, false, "test", true);
+		verify(payments, never()).save(any());
+		assertEquals(new BigDecimal("150"), r.getPaidAmount());
+		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
+		assertEquals(ReservationStatus.CANCELLED, r.getStatus());
+		assertTrue(manager.outbox().get(0).endsWith("refund EUR 50.00"));
+	}
+
+	@Test
+	void refundsNothingWhenFeeCoversPayment() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now().plusDays(2));
+		r.setPaidAmount(new BigDecimal("50"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.cancelReservation(5L, "changed plans", false, true, "test", true);
+		verify(payments, never()).save(any());
+		assertEquals(new BigDecimal("50"), r.getPaidAmount());
+		assertEquals(PaymentStatus.UNPAID, r.getPaymentStatus());
+		assertTrue(manager.outbox().get(0).endsWith("refund EUR 0"));
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
