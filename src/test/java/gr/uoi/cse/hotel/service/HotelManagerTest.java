@@ -510,6 +510,51 @@ class HotelManagerTest {
 		assertTrue(manager.outbox().isEmpty());
 	}
 
+	@Test
+	void rejectsCancellingCompletedStay() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CHECKED_OUT, new BigDecimal("200"))));
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.cancelReservation(5L, "changed plans", false, true, "test", false));
+		assertEquals("Checked-in or completed stay cannot be cancelled", e.getMessage());
+	}
+
+	@Test
+	void rejectsCancellingTwiceBeforeCheckingReason() {
+		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CANCELLED, new BigDecimal("200"))));
+		IllegalStateException e = assertThrows(IllegalStateException.class,
+				() -> manager.cancelReservation(5L, "no", false, true, "test", false));
+		assertEquals("Reservation is already cancelled", e.getMessage());
+		verify(reservations, never()).save(any());
+	}
+
+	@Test
+	void chargesFullTotalOnArrivalDay() {
+		assertEquals("200", cancellationFee(0, 4, false));
+	}
+
+	@Test
+	void chargesHalfTotalOneOrTwoDaysBefore() {
+		assertEquals("100.00", cancellationFee(1, 4, false));
+		assertEquals("100.00", cancellationFee(2, 4, false));
+	}
+
+	@Test
+	void chargesOneNightThreeToSixDaysBefore() {
+		assertEquals("50.00", cancellationFee(3, 4, false));
+		assertEquals("50.00", cancellationFee(6, 4, false));
+	}
+
+	@Test
+	void chargesNothingFromSevenDaysBefore() {
+		assertEquals("0", cancellationFee(7, 4, false));
+		assertEquals("0", cancellationFee(30, 4, false));
+	}
+
+	@Test
+	void waivedFeeIsZeroEvenOnArrivalDay() {
+		assertEquals("0", cancellationFee(0, 4, true));
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
@@ -523,8 +568,15 @@ class HotelManagerTest {
 		r.setCheckInDate(LocalDate.now().plusDays(10));
 		r.setCheckOutDate(LocalDate.now().plusDays(12));
 		return r;
-
 	}
 
-
+	private String cancellationFee(int daysUntilCheckIn, int nights, boolean waiveFee) {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now().plusDays(daysUntilCheckIn));
+		r.setCheckOutDate(LocalDate.now().plusDays(daysUntilCheckIn + nights));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		manager.cancelReservation(5L, "changed plans", waiveFee, false, "test", true);
+		String email = manager.outbox().get(manager.outbox().size() - 1);
+		return email.substring(email.indexOf("fee EUR ") + 8, email.indexOf(", refund"));
+	}
 }
