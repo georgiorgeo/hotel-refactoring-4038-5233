@@ -375,11 +375,10 @@ public class HotelManager {
 		r.setStatus(ReservationStatus.CANCELLED);
 		r.setUpdatedAt(LocalDateTime.now());
 		reservations.save(r);
-		events.save(new HotelEvent("RESERVATION", id, "CANCELLED", actor,
-				"reason=" + reason.trim() + ", fee=" + fee + ", refund=" + refundAmount, LocalDateTime.now()));
+		logEvent("RESERVATION", id, "CANCELLED", actor, "reason=" + reason.trim()
+			+ ", fee=" + fee + ", refund=" + refundAmount, LocalDateTime.now());
 		if (notifyGuest)
-			outbox.add("TO=" + r.getGuest().getEmail() + "|SUBJECT=Reservation cancelled|BODY=Cancellation fee EUR "
-					+ fee + ", refund EUR " + refundAmount);
+			sendEmail(r.getGuest().getEmail(), "Reservation cancelled", "Cancellation fee EUR " + fee + ", refund EUR " + refundAmount);
 		return r;
 
 	}
