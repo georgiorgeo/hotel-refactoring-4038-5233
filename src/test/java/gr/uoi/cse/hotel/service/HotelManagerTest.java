@@ -630,6 +630,20 @@ class HotelManagerTest {
 		assertTrue(manager.outbox().isEmpty());
 	}
 
+	@Test
+	void addsParkingPerNightToQuote() {
+		BigDecimal result = manager.quoteReservation(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0,
+				false, true, false, null, false);
+		assertEquals(new BigDecimal("216.00"), result);
+	}
+
+	@Test
+	void appliesPromoCodeToQuote() {
+		BigDecimal result = manager.quoteReservation(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0,
+				false, false, false, "summer10", false);
+		assertEquals(new BigDecimal("180.00"), result);
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
