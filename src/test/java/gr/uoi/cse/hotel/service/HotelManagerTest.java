@@ -688,6 +688,41 @@ class HotelManagerTest {
 		assertEquals("Email already registered", e.getMessage());
 	}
 
+	@Test
+	void logsGuestCreationAndSendsWelcome() {
+		Guest saved = mock(Guest.class);
+		when(saved.getId()).thenReturn(9L);
+		when(saved.getEmail()).thenReturn("nikos@example.com");
+		when(saved.getFirstName()).thenReturn("Nikos");
+		when(guests.save(any())).thenReturn(saved);
+		manager.createGuest("Nikos", "Papas", "nikos@example.com", null,
+				"Greece", null, true, "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("GUEST", event.getValue().getEntityType());
+		assertEquals(9L, event.getValue().getEntityId());
+		assertEquals("CREATED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("email=nikos@example.com, vip=true", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=nikos@example.com|SUBJECT=Welcome|BODY=Welcome Nikos"), manager.outbox());
+	}
+
+	@Test
+	void logsGuestUpdateAndSendsNotice() {
+		manager.updateGuest(1L, "Maria", "Doe", "Maria.New@Example.com", null,
+				"Greece", null, false, "anna", true);
+		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
+		verify(events).save(event.capture());
+		assertEquals("GUEST", event.getValue().getEntityType());
+		assertEquals(1L, event.getValue().getEntityId());
+		assertEquals("UPDATED", event.getValue().getAction());
+		assertEquals("anna", event.getValue().getActor());
+		assertEquals("maria@example.com->Maria.New@Example.com", event.getValue().getDetails());
+		assertNotNull(event.getValue().getOccurredAt());
+		assertEquals(List.of("TO=maria.new@example.com|SUBJECT=Profile updated|BODY=Your guest profile was updated"), manager.outbox());
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
