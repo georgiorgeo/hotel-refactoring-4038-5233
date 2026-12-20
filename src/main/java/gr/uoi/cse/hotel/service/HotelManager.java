@@ -365,22 +365,7 @@ public class HotelManager {
 		if (reason == null || reason.trim().length() < 5)
 			throw new IllegalArgumentException("Cancellation reason must have at least 5 characters");
 
-		BigDecimal fee = BigDecimal.ZERO;
-		long days = Duration.between(LocalDate.now().atStartOfDay(), r.getCheckInDate().atStartOfDay()).toDays();
-		if (!waiveFee) {
-			if (days < 1)
-				fee = r.getTotalAmount();
-			else if (days < 3)
-				fee = r.getTotalAmount().multiply(new BigDecimal("0.50"));
-			else if (days < 7)
-				fee = r.getRoomAmount().divide(
-						new BigDecimal(
-								Math.max(1,
-										Duration.between(r.getCheckInDate().atStartOfDay(),
-												r.getCheckOutDate().atStartOfDay()).toDays())),
-						2, RoundingMode.HALF_UP);
-
-		}
+		BigDecimal fee = waiveFee ? BigDecimal.ZERO : calculateCancellationFee(r);
 
 		BigDecimal refundAmount = r.getPaidAmount().subtract(fee).max(BigDecimal.ZERO);
 		if (refund && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
@@ -401,6 +386,22 @@ public class HotelManager {
 					+ fee + ", refund EUR " + refundAmount);
 		return r;
 
+	}
+
+	private BigDecimal calculateCancellationFee(Reservation r) {
+		long daysUntilCheckIn = Duration.between(LocalDate.now().atStartOfDay(), r.getCheckInDate().atStartOfDay()).toDays();
+		if (daysUntilCheckIn < 1)
+			return r.getTotalAmount();
+		if (daysUntilCheckIn < 3)
+			return r.getTotalAmount().multiply(new BigDecimal("0.50"));
+		if (daysUntilCheckIn < 7)
+			return oneNightPrice(r);
+		return BigDecimal.ZERO;
+	}
+
+	private BigDecimal oneNightPrice(Reservation r) {
+		long nights = Math.max(1, Duration.between(r.getCheckInDate().atStartOfDay(), r.getCheckOutDate().atStartOfDay()).toDays());
+		return r.getRoomAmount().divide(new BigDecimal(nights), 2, RoundingMode.HALF_UP);
 	}
 
 	public Reservation checkIn(Long id, int actualAdults, int actualChildren, String documentNumber,
