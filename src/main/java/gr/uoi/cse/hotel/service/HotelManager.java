@@ -17,6 +17,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Transactional
 public class HotelManager {
 
+	private static final BigDecimal HIGH_SEASON_RATE = new BigDecimal("1.40");
+	private static final BigDecimal SHOULDER_SEASON_RATE = new BigDecimal("1.20");
+	private static final BigDecimal WEEKEND_RATE = new BigDecimal("1.15");
+	private static final int BREAKFAST_PRICE_PER_PERSON_PER_NIGHT = 12;
+	private static final int PARKING_PRICE_PER_NIGHT = 8;
+	private static final BigDecimal AIRPORT_TRANSFER_PRICE = new BigDecimal("45");
+	private static final BigDecimal VIP_DISCOUNT_RATE = new BigDecimal("0.10");
+	private static final String PROMO_CODE = "SUMMER10";
+	private static final BigDecimal PROMO_DISCOUNT_RATE = new BigDecimal("0.10");
+	private static final int LONG_STAY_MIN_NIGHTS = 7;
+	private static final BigDecimal LONG_STAY_DISCOUNT_RATE = new BigDecimal("0.07");
+
 	private final RoomRepository rooms;
 	private final GuestRepository guests;
 	private final ReservationRepository reservations;
@@ -199,32 +211,32 @@ public class HotelManager {
         for (int i = 0; i < nights; i++) {
             LocalDate day = checkIn.plusDays(i);
             BigDecimal rate = room.getBasePrice();
-            int month = day.getMonthValue();
-            if (month == 7 || month == 8)
-                rate = rate.multiply(new BigDecimal("1.40"));
-            else if (month == 6 || month == 9)
-                rate = rate.multiply(new BigDecimal("1.20"));
+            Month month = day.getMonth();
+            if (month == Month.JULY || month == Month.AUGUST)
+                rate = rate.multiply(HIGH_SEASON_RATE);
+            else if (month == Month.JUNE || month == Month.SEPTEMBER)
+                rate = rate.multiply(SHOULDER_SEASON_RATE);
             if (day.getDayOfWeek() == DayOfWeek.FRIDAY || day.getDayOfWeek() == DayOfWeek.SATURDAY)
-                rate = rate.multiply(new BigDecimal("1.15"));
+                rate = rate.multiply(WEEKEND_RATE);
             roomAmount = roomAmount.add(rate);
         }
 
         BigDecimal extras = BigDecimal.ZERO;
         if (breakfast)
-            extras = extras.add(new BigDecimal(12 * (adults + children) * nights));
+            extras = extras.add(new BigDecimal(BREAKFAST_PRICE_PER_PERSON_PER_NIGHT * (adults + children) * nights));
         if (parking)
-            extras = extras.add(new BigDecimal(8 * nights));
+            extras = extras.add(new BigDecimal(PARKING_PRICE_PER_NIGHT * nights));
         if (airportTransfer)
-            extras = extras.add(new BigDecimal("45"));
+            extras = extras.add(AIRPORT_TRANSFER_PRICE);
 
         BigDecimal subtotal = roomAmount.add(extras);
         BigDecimal discount = BigDecimal.ZERO;
         if (vip)
-            discount = discount.add(subtotal.multiply(new BigDecimal("0.10")));
+            discount = discount.add(subtotal.multiply(VIP_DISCOUNT_RATE));
         if ("SUMMER10".equalsIgnoreCase(promoCode))
-            discount = discount.add(roomAmount.multiply(new BigDecimal("0.10")));
+            discount = discount.add(roomAmount.multiply(PROMO_DISCOUNT_RATE));
         if (nights >= 7)
-            discount = discount.add(roomAmount.multiply(new BigDecimal("0.07")));
+            discount = discount.add(roomAmount.multiply(LONG_STAY_DISCOUNT_RATE));
         BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
 
         return new PriceBreakdown(roomAmount, extras, discount, total);
