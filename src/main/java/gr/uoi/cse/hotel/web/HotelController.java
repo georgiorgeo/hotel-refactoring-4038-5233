@@ -202,13 +202,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/guests")
-	public String createGuest(@RequestParam String firstName, @RequestParam String lastName, @RequestParam String email,
-			@RequestParam(required = false) String phone, @RequestParam String country,
-			@RequestParam(required = false) String documentNumber, @RequestParam(defaultValue = "false") boolean vip,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
+	public String createGuest(GuestForm form, RedirectAttributes f) {
 		try {
-			manager.createGuest(new GuestData(firstName, lastName, email, phone, country, documentNumber, vip), actor, sendWelcome);
+			manager.createGuest(form.toData(), form.getActor(), form.isSendWelcome());
 			f.addFlashAttribute("message", "Guest created");
 			return "redirect:/guests";
 
@@ -221,13 +217,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/guests/{id}")
-	public String updateGuest(@PathVariable Long id, @RequestParam String firstName, @RequestParam String lastName,
-			@RequestParam String email, @RequestParam(required = false) String phone, @RequestParam String country,
-			@RequestParam(required = false) String documentNumber, @RequestParam(defaultValue = "false") boolean vip,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendNotice, RedirectAttributes f) {
+	public String updateGuest(@PathVariable Long id, GuestForm form, RedirectAttributes f) {
 		try {
-			manager.updateGuest(id, new GuestData(firstName, lastName, email, phone, country, documentNumber, vip), actor, sendNotice);
+			manager.updateGuest(id, form.toData(), form.getActor(), form.isSendNotice());
 			f.addFlashAttribute("message", "Guest updated");
 			return "redirect:/guests";
 
