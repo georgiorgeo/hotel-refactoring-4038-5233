@@ -88,21 +88,20 @@ public class HotelManager {
 	}
 
 	// cs: 1. long parameter list
-	public BigDecimal quoteReservation(Long roomId, LocalDate checkIn, LocalDate checkOut, int adults, int children,
-			boolean breakfast, boolean parking, boolean transfer, String promoCode, boolean vip) {
+	public BigDecimal quoteReservation(QuoteRequest request) {
 
-		if (roomId == null)
+		if (request.roomId() == null)
 			throw new IllegalArgumentException("Room is required");
 
-		if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn))
+		if (request.checkIn() == null || request.checkOut() == null || !request.checkOut().isAfter(request.checkIn()))
 			throw new IllegalArgumentException("Check-out must be after check-in");
 
-		Room room = getRoom(roomId);
+		Room room = getRoom(request.roomId());
 
-		if (adults < 1 || adults + children > room.getCapacity())
+		if (request.adults() < 1 || request.adults() + request.children() > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
 
-		return calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, transfer, promoCode, vip).totalAmount();
+		return calculatePrice(room, request.checkIn(), request.checkOut(), request.adults(), request.children(), request.breakfast(), request.parking(), request.airportTransfer(), request.promoCode(), request.vip()).totalAmount();
 
 	}
 

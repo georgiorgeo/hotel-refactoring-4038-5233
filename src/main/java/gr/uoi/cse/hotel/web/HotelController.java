@@ -2,7 +2,7 @@ package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.HotelManager;
-import gr.uoi.cse.hotel.service.ReservationRequest;
+import gr.uoi.cse.hotel.service.QuoteRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -179,8 +179,8 @@ public class HotelController {
 		m.addAttribute("rooms", manager.activeRooms());
 		if (roomId != null)
 			try {
-				m.addAttribute("quote", manager.quoteReservation(roomId, checkIn, checkOut, adults, children, breakfast,
-						parking, transfer, promoCode, vip));
+				m.addAttribute("quote", manager.quoteReservation(
+						new QuoteRequest(roomId, checkIn, checkOut, adults, children, breakfast, parking, transfer, promoCode, vip)));
 
 			} catch (RuntimeException e) {
 				m.addAttribute("error", e.getMessage());

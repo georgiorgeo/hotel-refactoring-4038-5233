@@ -2,6 +2,7 @@ package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.HotelManager;
+import gr.uoi.cse.hotel.service.QuoteRequest;
 import gr.uoi.cse.hotel.service.ReservationRequest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,7 +62,9 @@ public class HotelControllerTest {
         when(created.getId()).thenReturn(9L);
         when(created.getCode()).thenReturn("RSV-9");
         when(manager.createReservation(1L,
-                new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
+                new ReservationRequest(2L, checkIn, checkOut, 2, 0,
+                        false, false, false, null, "DIRECT", null),
+                        new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
         mvc.perform(post("/reservations")
                 .param("guestId", "1")
                 .param("roomId", "2")
@@ -108,8 +111,8 @@ public class HotelControllerTest {
 
     @Test
     void quotePassesEveryFormValueToService() throws Exception {
-        when(manager.quoteReservation(2L, checkIn, checkOut, 2, 1, true, true, true,
-                "SUMMER10", true))
+        when(manager.quoteReservation(
+                new QuoteRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "SUMMER10", true)))
                 .thenReturn(new BigDecimal("321.00"));
         mvc.perform(get("/quote")
                 .param("roomId", "2")
@@ -136,7 +139,7 @@ public class HotelControllerTest {
                 .param("children", "")
                 .param("promoCode", ""))
                 .andExpect(view().name("quote"));
-        verify(manager).quoteReservation(2L, null, null, 1, 0,
-                        false, false, false, "", false);
+        verify(manager).quoteReservation(
+                new QuoteRequest(2L, null, null, 1, 0, false, false, false, "", false));
     }
 }
