@@ -36,22 +36,22 @@ public class HotelControllerTest {
         when(manager.createReservation(1L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), new BigDecimal("50.00"), "CASH", "anna", false)).thenReturn(created);
         mvc.perform(post("/reservations")
-                .param("guestId", "1")
-                .param("roomId", "2")
-                .param("checkIn", "2027-03-01")
-                .param("checkOut", "2027-03-04")
-                .param("adults", "2")
-                .param("children", "1")
-                .param("parking", "on")
-                .param("breakfast", "on")
-                .param("airportTransfer", "on")
-                .param("specialRequests", "quiet room")
-                .param("source", "PHONE")
-                .param("promoCode", "SUMMER10")
-                .param("deposit", "50.00")
-                .param("paymentMethod", "CASH")
-                .param("actor", "anna")
-                .param("sendConfirmation", "false"))
+                        .param("guestId", "1")
+                        .param("roomId", "2")
+                        .param("checkIn", "2027-03-01")
+                        .param("checkOut", "2027-03-04")
+                        .param("adults", "2")
+                        .param("children", "1")
+                        .param("parking", "on")
+                        .param("breakfast", "on")
+                        .param("airportTransfer", "on")
+                        .param("specialRequests", "quiet room")
+                        .param("source", "PHONE")
+                        .param("promoCode", "SUMMER10")
+                        .param("deposit", "50.00")
+                        .param("paymentMethod", "CASH")
+                        .param("actor", "anna")
+                        .param("sendConfirmation", "false"))
                 .andExpect(redirectedUrl("/reservations/9"))
                 .andExpect(flash().attribute("message", "Reservation RSV-9 created"));
     }
@@ -64,33 +64,33 @@ public class HotelControllerTest {
         when(manager.createReservation(1L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 0,
                         false, false, false, null, "DIRECT", null),
-                        new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
+                new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
         mvc.perform(post("/reservations")
-                .param("guestId", "1")
-                .param("roomId", "2")
-                .param("checkIn", "2027-03-01")
-                .param("checkOut", "2027-03-04")
-                .param("adults", "2")
-                .param("source", "DIRECT"))
+                        .param("guestId", "1")
+                        .param("roomId", "2")
+                        .param("checkIn", "2027-03-01")
+                        .param("checkOut", "2027-03-04")
+                        .param("adults", "2")
+                        .param("source", "DIRECT"))
                 .andExpect(redirectedUrl("/reservations/9"));
-}
+    }
 
     @Test
     void updatePassesEveryFormValueToService() throws Exception {
         mvc.perform(post("/reservations/5")
-                .param("roomId", "2")
-                .param("checkIn", "2027-03-01")
-                .param("checkOut", "2027-03-04")
-                .param("adults", "2")
-                .param("children", "1")
-                .param("breakfast", "on")
-                .param("parking", "on")
-                .param("airportTransfer", "on")
-                .param("specialRequests", "quiet room")
-                .param("source", "PHONE")
-                .param("promoCode", "SUMMER10")
-                .param("actor", "anna")
-                .param("notifyGuest", "false"))
+                        .param("roomId", "2")
+                        .param("checkIn", "2027-03-01")
+                        .param("checkOut", "2027-03-04")
+                        .param("adults", "2")
+                        .param("children", "1")
+                        .param("breakfast", "on")
+                        .param("parking", "on")
+                        .param("airportTransfer", "on")
+                        .param("specialRequests", "quiet room")
+                        .param("source", "PHONE")
+                        .param("promoCode", "SUMMER10")
+                        .param("actor", "anna")
+                        .param("notifyGuest", "false"))
                 .andExpect(redirectedUrl("/reservations/5"));
         verify(manager).updateReservation(5L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), "anna", false);
@@ -99,11 +99,11 @@ public class HotelControllerTest {
     @Test
     void updateUsesDefaultsForMissingOptionalValues() throws Exception {
         mvc.perform(post("/reservations/5")
-                .param("roomId", "2")
-                .param("checkIn", "2027-03-01")
-                .param("checkOut", "2027-03-04")
-                .param("adults", "2")
-                .param("source", "DIRECT"))
+                        .param("roomId", "2")
+                        .param("checkIn", "2027-03-01")
+                        .param("checkOut", "2027-03-04")
+                        .param("adults", "2")
+                        .param("source", "DIRECT"))
                 .andExpect(redirectedUrl("/reservations/5"));
         verify(manager).updateReservation(5L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), "reception", true);
@@ -115,16 +115,16 @@ public class HotelControllerTest {
                 new QuoteRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "SUMMER10", true)))
                 .thenReturn(new BigDecimal("321.00"));
         mvc.perform(get("/quote")
-                .param("roomId", "2")
-                .param("checkIn", "2027-03-01")
-                .param("checkOut", "2027-03-04")
-                .param("adults", "2")
-                .param("children", "1")
-                .param("breakfast", "on")
-                .param("parking", "on")
-                .param("transfer", "on")
-                .param("promoCode", "SUMMER10")
-                .param("vip", "on"))
+                        .param("roomId", "2")
+                        .param("checkIn", "2027-03-01")
+                        .param("checkOut", "2027-03-04")
+                        .param("adults", "2")
+                        .param("children", "1")
+                        .param("breakfast", "on")
+                        .param("parking", "on")
+                        .param("transfer", "on")
+                        .param("promoCode", "SUMMER10")
+                        .param("vip", "on"))
                 .andExpect(view().name("quote"))
                 .andExpect(model().attribute("quote", new BigDecimal("321.00")));
     }
@@ -132,14 +132,72 @@ public class HotelControllerTest {
     @Test
     void quoteTreatsEmptyFieldsAsDefaults() throws Exception {
         mvc.perform(get("/quote")
-                .param("roomId", "2")
-                .param("checkIn", "")
-                .param("checkOut", "")
-                .param("adults", "")
-                .param("children", "")
-                .param("promoCode", ""))
+                        .param("roomId", "2")
+                        .param("checkIn", "")
+                        .param("checkOut", "")
+                        .param("adults", "")
+                        .param("children", "")
+                        .param("promoCode", ""))
                 .andExpect(view().name("quote"));
         verify(manager).quoteReservation(
                 new QuoteRequest(2L, null, null, 1, 0, false, false, false, "", false));
+    }
+
+    @Test
+    void createGuestPassesEveryFormValueToService() throws Exception {
+        mvc.perform(post("/guests")
+                        .param("firstName", "Nikos")
+                        .param("lastName", "Papas")
+                        .param("email", "nikos@example.com")
+                        .param("phone", "6900000000")
+                        .param("country", "Greece")
+                        .param("documentNumber", "AB123")
+                        .param("vip", "on")
+                        .param("actor", "anna")
+                        .param("sendWelcome", "false"))
+                .andExpect(redirectedUrl("/guests"));
+        verify(manager).createGuest("Nikos", "Papas", "nikos@example.com", "6900000000",
+                "Greece", "AB123", true, "anna", false);
+    }
+
+    @Test
+    void createGuestUsesDefaultsForMissingOptionalValues() throws Exception {
+        mvc.perform(post("/guests")
+                        .param("firstName", "Nikos")
+                        .param("lastName", "Papas")
+                        .param("email", "nikos@example.com")
+                        .param("country", "Greece"))
+                .andExpect(redirectedUrl("/guests"));
+        verify(manager).createGuest("Nikos", "Papas", "nikos@example.com", null,
+                "Greece", null, false, "reception", true);
+    }
+
+    @Test
+    void updateGuestPassesEveryFormValueToService() throws Exception {
+        mvc.perform(post("/guests/3")
+                        .param("firstName", "Nikos")
+                        .param("lastName", "Papas")
+                        .param("email", "nikos@example.com")
+                        .param("phone", "6900000000")
+                        .param("country", "Greece")
+                        .param("documentNumber", "AB123")
+                        .param("vip", "on")
+                        .param("actor", "anna")
+                        .param("sendNotice", "false"))
+                .andExpect(redirectedUrl("/guests"));
+        verify(manager).updateGuest(3L, "Nikos", "Papas", "nikos@example.com", "6900000000",
+                "Greece", "AB123", true, "anna", false);
+    }
+
+    @Test
+    void updateGuestUsesDefaultsForMissingOptionalValues() throws Exception {
+        mvc.perform(post("/guests/3")
+                        .param("firstName", "Nikos")
+                        .param("lastName", "Papas")
+                        .param("email", "nikos@example.com")
+                        .param("country", "Greece"))
+                .andExpect(redirectedUrl("/guests"));
+        verify(manager).updateGuest(3L, "Nikos", "Papas", "nikos@example.com", null,
+                "Greece", null, false, "reception", true);
     }
 }
