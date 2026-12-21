@@ -1,7 +1,8 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.service.GuestData;
+import gr.uoi.cse.hotel.service.CheckInRequest;
+import gr.uoi.cse.hotel.service.CheckOutRequest;
 import gr.uoi.cse.hotel.service.HotelManager;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
@@ -122,7 +123,7 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
 		try {
-			manager.checkIn(id, actualAdults, actualChildren, documentNumber, roomInspected, notes, actor, sendWelcome);
+			manager.checkIn(id, new CheckInRequest(actualAdults, actualChildren, documentNumber, roomInspected, notes), actor, sendWelcome);
 			f.addFlashAttribute("message", "Guest checked in");
 
 		} catch (RuntimeException e) {
@@ -140,7 +141,7 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean emailInvoice, RedirectAttributes f) {
 		try {
-			manager.checkOut(id, minibar, damages, lateFee, paymentMethod, paymentReference, actor, emailInvoice);
+			manager.checkOut(id, new CheckOutRequest(minibar, damages, lateFee, paymentMethod, paymentReference), actor, emailInvoice);
 			f.addFlashAttribute("message", "Guest checked out");
 
 		} catch (RuntimeException e) {

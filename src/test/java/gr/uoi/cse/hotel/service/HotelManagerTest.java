@@ -152,7 +152,7 @@ class HotelManagerTest {
 		r.setPaidAmount(new BigDecimal("200"));
 		r.setPaymentStatus(PaymentStatus.PAID);
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkOut(5L, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1", "test",
+		manager.checkOut(5L, new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1"), "test",
 				false);
 		assertEquals(new BigDecimal("215"), r.getTotalAmount());
 		assertEquals(ReservationStatus.CHECKED_OUT, r.getStatus());
@@ -725,8 +725,8 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		r.setCheckInDate(LocalDate.now());
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkIn(5L, 2, 0, "AB12345", true,
-				" late arrival ", "anna", true);
+		manager.checkIn(5L,
+				new CheckInRequest(2, 0, "AB12345", true, " late arrival "), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("RESERVATION", event.getValue().getEntityType());
@@ -743,8 +743,8 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
 		r.setPaidAmount(new BigDecimal("215"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkOut(5L, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD",
-				"REF-1", "anna", true);
+		manager.checkOut(5L,
+				new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "REF-1"), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("RESERVATION", event.getValue().getEntityType());

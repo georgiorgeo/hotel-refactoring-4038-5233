@@ -1,10 +1,7 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.service.GuestData;
-import gr.uoi.cse.hotel.service.HotelManager;
-import gr.uoi.cse.hotel.service.QuoteRequest;
-import gr.uoi.cse.hotel.service.ReservationRequest;
+import gr.uoi.cse.hotel.service.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -213,8 +210,8 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("sendWelcome", "false"))
                         .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkIn(5L, 2, 1, "AB12345", true,
-                "late arrival", "anna", false);
+        verify(manager).checkIn(5L,
+                new CheckInRequest(2, 1, "AB12345", true, "late arrival"), "anna", false);
     }
 
     @Test
@@ -225,8 +222,8 @@ public class HotelControllerTest {
                         .param("documentNumber", "AB12345")
                         .param("notes", ""))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkIn(5L, 2, 0, "AB12345", false,
-                "", "reception", true);
+        verify(manager).checkIn(5L,
+                new CheckInRequest(2, 0, "AB12345", false, ""), "reception", true);
     }
 
     @Test
@@ -240,8 +237,8 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("emailInvoice", "false"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkOut(5L, new BigDecimal("12.50"), new BigDecimal("30.00"),
-                new BigDecimal("20.00"), "CASH", "REF-1", "anna", false);
+        verify(manager).checkOut(5L,
+                new CheckOutRequest(new BigDecimal("12.50"), new BigDecimal("30.00"), new BigDecimal("20.00"), "CASH", "REF-1"), "anna", false);
     }
 
     @Test
@@ -252,8 +249,8 @@ public class HotelControllerTest {
                         .param("lateFee", "")
                         .param("paymentReference", "CHECKOUT"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkOut(5L, new BigDecimal("0"), new BigDecimal("0"),
-                new BigDecimal("0"), "CARD", "CHECKOUT", "reception", true);
+        verify(manager).checkOut(5L,
+                new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
 
 }
