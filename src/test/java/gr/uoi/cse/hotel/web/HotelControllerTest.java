@@ -201,4 +201,59 @@ public class HotelControllerTest {
         verify(manager).updateGuest(3L,
                 new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "reception", true);
     }
+
+    @Test
+    void checkInPassesEveryFormValueToService() throws Exception {
+        mvc.perform(post("/reservations/5/check-in")
+                        .param("actualAdults", "2")
+                        .param("actualChildren", "1")
+                        .param("documentNumber", "AB12345")
+                        .param("roomInspected", "on")
+                        .param("notes", "late arrival")
+                        .param("actor", "anna")
+                        .param("sendWelcome", "false"))
+                        .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).checkIn(5L, 2, 1, "AB12345", true,
+                "late arrival", "anna", false);
+    }
+
+    @Test
+    void checkInTreatsEmptyFieldsAsDefaults() throws Exception {
+        mvc.perform(post("/reservations/5/check-in")
+                        .param("actualAdults", "2")
+                        .param("actualChildren", "")
+                        .param("documentNumber", "AB12345")
+                        .param("notes", ""))
+                .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).checkIn(5L, 2, 0, "AB12345", false,
+                "", "reception", true);
+    }
+
+    @Test
+    void checkOutPassesEveryFormValueToService() throws Exception {
+        mvc.perform(post("/reservations/5/check-out")
+                        .param("minibar", "12.50")
+                        .param("damages", "30.00")
+                        .param("lateFee", "20.00")
+                        .param("paymentMethod", "CASH")
+                        .param("paymentReference", "REF-1")
+                        .param("actor", "anna")
+                        .param("emailInvoice", "false"))
+                .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).checkOut(5L, new BigDecimal("12.50"), new BigDecimal("30.00"),
+                new BigDecimal("20.00"), "CASH", "REF-1", "anna", false);
+    }
+
+    @Test
+    void checkOutTreatsEmptyFieldsAsDefaults() throws Exception {
+        mvc.perform(post("/reservations/5/check-out")
+                        .param("minibar", "")
+                        .param("damages", "")
+                        .param("lateFee", "")
+                        .param("paymentReference", "CHECKOUT"))
+                .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).checkOut(5L, new BigDecimal("0"), new BigDecimal("0"),
+                new BigDecimal("0"), "CARD", "CHECKOUT", "reception", true);
+    }
+
 }
