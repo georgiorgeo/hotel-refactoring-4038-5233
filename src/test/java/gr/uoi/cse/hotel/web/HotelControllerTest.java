@@ -1,0 +1,112 @@
+package gr.uoi.cse.hotel.web;
+
+import gr.uoi.cse.hotel.model.*;
+import gr.uoi.cse.hotel.service.HotelManager;
+import net.bytebuddy.asm.Advice;
+import org.junit.jupiter.api.*;
+import org.mockito.Mock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.web.servlet.MockMvc;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(HotelController.class)
+public class HotelControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockBean
+    HotelManager manager;
+
+    LocalDate checkIn = LocalDate.of(2027, 3, 1);
+    LocalDate checkOut = LocalDate.of(2027, 3, 4);
+
+    @Test
+    void createPassesEveryFormValueToService() throws Exception {
+        Reservation created = mock(Reservation.class);
+        when(created.getId()).thenReturn(9L);
+        when(created.getCode()).thenReturn("RSV-9");
+        when(manager.createReservation(1L, 2L, checkIn, checkOut, 2, 1,
+                true, true, true, "quiet room", "PHONE",
+                "SUMMER10", new BigDecimal("50.00"), "CASH", "anna", false)).thenReturn(created);
+        mvc.perform(post("/reservations")
+                .param("guestId", "1")
+                .param("roomId", "2")
+                .param("checkIn", "2027-03-01")
+                .param("checkOut", "2027-03-04")
+                .param("adults", "2")
+                .param("children", "1")
+                .param("parking", "on")
+                .param("breakfast", "on")
+                .param("airportTransfer", "on")
+                .param("specialRequests", "quiet room")
+                .param("source", "PHONE")
+                .param("promoCode", "SUMMER10")
+                .param("deposit", "50.00")
+                .param("paymentMethod", "CASH")
+                .param("actor", "anna")
+                .param("sendConfirmation", "false"))
+                .andExpect(redirectedUrl("/reservations/9"))
+                .andExpect(flash().attribute("message", "Reservation RSV-9 created"));
+    }
+
+    @Test
+    void createUsesDefaultsForMissingOptionalValues() throws Exception {
+        Reservation created = mock(Reservation.class);
+        when(created.getId()).thenReturn(9L);
+        when(created.getCode()).thenReturn("RSV-9");
+        when(manager.createReservation(1L, 2L, checkIn, checkOut, 2, 0,
+                false, false, false, null, "DIRECT",
+                null, new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
+        mvc.perform(post("/reservations")
+                .param("guestId", "1")
+                .param("roomId", "2")
+                .param("checkIn", "2027-03-01")
+                .param("checkOut", "2027-03-04")
+                .param("adults", "2")
+                .param("source", "DIRECT"))
+                .andExpect(redirectedUrl("/reservations/9"));
+}
+
+    @Test
+    void updatePassesEveryFormValueToService() throws Exception {
+        mvc.perform(post("/reservations/5")
+                .param("roomId", "2")
+                .param("checkIn", "2027-03-01")
+                .param("checkOut", "2027-03-04")
+                .param("adults", "2")
+                .param("children", "1")
+                .param("breakfast", "on")
+                .param("parking", "on")
+                .param("airportTransfer", "on")
+                .param("specialRequests", "quiet room")
+                .param("source", "PHONE")
+                .param("promoCode", "SUMMER10")
+                .param("actor", "anna")
+                .param("notifyGuest", "false"))
+                .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).updateReservation(5L, 2L, checkIn, checkOut, 2, 1, true,
+                true, true, "quiet room", "PHONE",
+                "SUMMER10", "anna", false);
+    }
+
+    @Test
+    void updateUsesDefaultsForMissingOptionalValues() throws Exception {
+        mvc.perform(post("/reservations/5")
+                .param("roomId", "2")
+                .param("checkIn", "2027-03-01")
+                .param("checkOut", "2027-03-04")
+                .param("adults", "2")
+                .param("source", "DIRECT"))
+                .andExpect(redirectedUrl("/reservations/5"));
+        verify(manager).updateReservation(5L, 2L, checkIn, checkOut, 2, 0,
+                false, false, false, null, "DIRECT",
+                null, "reception", true);
+    }
+}
