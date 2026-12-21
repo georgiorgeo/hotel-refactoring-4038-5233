@@ -168,20 +168,11 @@ public class HotelController {
 	}
 
 	@GetMapping("/quote")
-	public String quote(@RequestParam(required = false) Long roomId,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
-			@RequestParam(defaultValue = "1") int adults, @RequestParam(defaultValue = "0") int children,
-			@RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean transfer, @RequestParam(required = false) String promoCode,
-			@RequestParam(defaultValue = "false") boolean vip, Model m) {
+	public String quote(QuoteForm form, Model m) {
 		m.addAttribute("rooms", manager.activeRooms());
-		if (roomId != null)
+		if (form.getRoomId() != null)
 			try {
-				m.addAttribute("quote", manager.quoteReservation(
-						new QuoteRequest(roomId, checkIn, checkOut, adults, children, breakfast, parking, transfer, promoCode, vip)));
-
+				m.addAttribute("quote", manager.quoteReservation(form.toRequest()));
 			} catch (RuntimeException e) {
 				m.addAttribute("error", e.getMessage());
 
