@@ -88,9 +88,8 @@ public class HotelControllerTest {
                 .param("actor", "anna")
                 .param("notifyGuest", "false"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).updateReservation(5L, 2L, checkIn, checkOut, 2, 1, true,
-                true, true, "quiet room", "PHONE",
-                "SUMMER10", "anna", false);
+        verify(manager).updateReservation(5L,
+                new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), "anna", false);
     }
 
     @Test
@@ -102,8 +101,7 @@ public class HotelControllerTest {
                 .param("adults", "2")
                 .param("source", "DIRECT"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).updateReservation(5L, 2L, checkIn, checkOut, 2, 0,
-                false, false, false, null, "DIRECT",
-                null, "reception", true);
+        verify(manager).updateReservation(5L,
+                new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), "reception", true);
     }
 }

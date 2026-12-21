@@ -305,24 +305,23 @@ public class HotelManager {
 	}
 
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
-	public Reservation updateReservation(Long id, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
-			int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
-			String source, String promoCode, String actor, boolean notifyGuest) {
+	public Reservation updateReservation(Long id,
+										 ReservationRequest reservationRequest, String actor, boolean notifyGuest) {
 
 		Reservation r = getReservation(id);
 
-		throwIfInvalid(stayInputErrors(roomId, checkIn, checkOut, adults, children, specialRequests, source));
+		throwIfInvalid(stayInputErrors(reservationRequest.roomId(), reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.specialRequests(), reservationRequest.source()));
 
 		if (r.getStatus() == ReservationStatus.CHECKED_OUT || r.getStatus() == ReservationStatus.CANCELLED)
 			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
 
-		Room room = findReservableRoom(roomId, adults, children);
-		ensureRoomAvailable(roomId, checkIn, checkOut, id);
+		Room room = findReservableRoom(reservationRequest.roomId(), reservationRequest.adults(), reservationRequest.children());
+		ensureRoomAvailable(reservationRequest.roomId(), reservationRequest.checkIn(), reservationRequest.checkOut(), id);
 
-		PriceBreakdown price = calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, promoCode, r.getGuest().isVip());
+		PriceBreakdown price = calculatePrice(room, reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.breakfast(), reservationRequest.parking(), reservationRequest.airportTransfer(), reservationRequest.promoCode(), r.getGuest().isVip());
 
-		String changes = describeChanges(r, room, checkIn, checkOut, price);
-		applyChanges(r, room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, price);
+		String changes = describeChanges(r, room, reservationRequest.checkIn(), reservationRequest.checkOut(), price);
+		applyChanges(r, room, reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.breakfast(), reservationRequest.parking(), reservationRequest.airportTransfer(), reservationRequest.specialRequests(), reservationRequest.source(), price);
 
 		reservations.save(r);
 		logEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now());
