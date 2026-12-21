@@ -107,24 +107,23 @@ public class HotelManager {
 	}
 
 	// cs: 1. long parameter list
-	public Reservation createReservation(Long guestId, Long roomId, LocalDate checkIn, LocalDate checkOut, int adults,
-			int children, boolean breakfast, boolean parking, boolean airportTransfer, String specialRequests,
-			String source, String promoCode, BigDecimal deposit, String paymentMethod, String actor,
-			boolean sendConfirmation) {
+	public Reservation createReservation(Long guestId,
+										 ReservationRequest reservationRequest, BigDecimal deposit, String paymentMethod, String actor,
+										 boolean sendConfirmation) {
 
-		validateReservationInput(guestId, roomId, checkIn, checkOut, adults, children, specialRequests, source);
+		validateReservationInput(guestId, reservationRequest.roomId(), reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.specialRequests(), reservationRequest.source());
 		Guest guest = getGuest(guestId);
-		Room room = findReservableRoom(roomId, adults, children);
+		Room room = findReservableRoom(reservationRequest.roomId(), reservationRequest.adults(), reservationRequest.children());
 
-		ensureRoomAvailable(roomId, checkIn, checkOut, null);
+		ensureRoomAvailable(reservationRequest.roomId(), reservationRequest.checkIn(), reservationRequest.checkOut(), null);
 
-		PriceBreakdown price = calculatePrice(room, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, promoCode, guest.isVip());
+		PriceBreakdown price = calculatePrice(room, reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.breakfast(), reservationRequest.parking(), reservationRequest.airportTransfer(), reservationRequest.promoCode(), guest.isVip());
 
 
 		LocalDateTime now = LocalDateTime.now();
 		boolean hasDeposit = deposit != null && deposit.compareTo(BigDecimal.ZERO) > 0;
-		Reservation r = reservations.save(buildReservation(guest, room, checkIn, checkOut, adults, children, breakfast,
-				parking, airportTransfer, specialRequests, source, price, hasDeposit, now));
+		Reservation r = reservations.save(buildReservation(guest, room, reservationRequest.checkIn(), reservationRequest.checkOut(), reservationRequest.adults(), reservationRequest.children(), reservationRequest.breakfast(),
+				reservationRequest.parking(), reservationRequest.airportTransfer(), reservationRequest.specialRequests(), reservationRequest.source(), price, hasDeposit, now));
 
 
 		if (hasDeposit)
@@ -133,7 +132,7 @@ public class HotelManager {
 		logEvent("RESERVATION", r.getId(), "CREATED", actor, "room=" + room.getNumber() + ", total=" + price.totalAmount(), now);
 
 		if (sendConfirmation)
-			sendEmail(guest.getEmail(), "Reservation " + r.getCode(), "Stay " + checkIn + " to " + checkOut + ", total EUR " + price.totalAmount());
+			sendEmail(guest.getEmail(), "Reservation " + r.getCode(), "Stay " + reservationRequest.checkIn() + " to " + reservationRequest.checkOut() + ", total EUR " + price.totalAmount());
 
 		return r;
 

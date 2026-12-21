@@ -2,9 +2,8 @@ package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.HotelManager;
-import net.bytebuddy.asm.Advice;
+import gr.uoi.cse.hotel.service.ReservationRequest;
 import org.junit.jupiter.api.*;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -32,9 +31,8 @@ public class HotelControllerTest {
         Reservation created = mock(Reservation.class);
         when(created.getId()).thenReturn(9L);
         when(created.getCode()).thenReturn("RSV-9");
-        when(manager.createReservation(1L, 2L, checkIn, checkOut, 2, 1,
-                true, true, true, "quiet room", "PHONE",
-                "SUMMER10", new BigDecimal("50.00"), "CASH", "anna", false)).thenReturn(created);
+        when(manager.createReservation(1L,
+                new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), new BigDecimal("50.00"), "CASH", "anna", false)).thenReturn(created);
         mvc.perform(post("/reservations")
                 .param("guestId", "1")
                 .param("roomId", "2")
@@ -61,9 +59,8 @@ public class HotelControllerTest {
         Reservation created = mock(Reservation.class);
         when(created.getId()).thenReturn(9L);
         when(created.getCode()).thenReturn("RSV-9");
-        when(manager.createReservation(1L, 2L, checkIn, checkOut, 2, 0,
-                false, false, false, null, "DIRECT",
-                null, new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
+        when(manager.createReservation(1L,
+                new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
         mvc.perform(post("/reservations")
                 .param("guestId", "1")
                 .param("roomId", "2")

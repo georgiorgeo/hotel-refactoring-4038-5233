@@ -2,6 +2,7 @@ package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.HotelManager;
+import gr.uoi.cse.hotel.service.ReservationRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -63,8 +64,8 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendConfirmation, RedirectAttributes f) {
 		try {
-			Reservation r = manager.createReservation(guestId, roomId, checkIn, checkOut, adults, children, breakfast,
-					parking, airportTransfer, specialRequests, source, promoCode, deposit, paymentMethod, actor,
+			Reservation r = manager.createReservation(guestId,
+					new ReservationRequest(roomId, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, promoCode), deposit, paymentMethod, actor,
 					sendConfirmation);
 			f.addFlashAttribute("message", "Reservation " + r.getCode() + " created");
 			return "redirect:/reservations/" + r.getId();

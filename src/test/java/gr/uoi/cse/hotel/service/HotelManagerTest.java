@@ -2,8 +2,6 @@ package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.repository.*;
-import net.bytebuddy.asm.Advice;
-import net.bytebuddy.pool.TypePool;
 import org.junit.jupiter.api.*;
 import org.mockito.*;
 import java.math.BigDecimal;
@@ -91,15 +89,15 @@ class HotelManagerTest {
 	void detectsOverlappingReservation() {
 		when(reservations.overlapping(anyLong(), any(), any())).thenReturn(List.of(new Reservation()));
 		assertThrows(IllegalStateException.class,
-				() -> manager.createReservation(1L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0,
-						false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(1L,
+						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 
 	}
 
 	@Test
 	void createsPendingReservationWithoutDeposit() {
-		Reservation result = manager.createReservation(1L, 1L, LocalDate.now().plusDays(30),
-				LocalDate.now().plusDays(32), 1, 0, false, false, false, "quiet", "DIRECT", null, BigDecimal.ZERO,
+		Reservation result = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.now().plusDays(30), LocalDate.now().plusDays(32), 1, 0, false, false, false, "quiet", "DIRECT", null), BigDecimal.ZERO,
 				"CARD", "test", true);
 		assertEquals(ReservationStatus.PENDING, result.getStatus());
 		assertEquals(PaymentStatus.UNPAID, result.getPaymentStatus());
@@ -173,8 +171,8 @@ class HotelManagerTest {
 	@Test
 	void reportsAllMissingAndInvalidFieldsInOrder() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(null, null, null, null, 0, -1, false,
-						false, false, "x".repeat(1001), null, null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(null,
+						new ReservationRequest(null, null, null, 0, -1, false, false, false, "x".repeat(1001), null, null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest is required; Room is required; Check-in date is required; "
 			+ "Check-out date is required; At least one adult is required; Children cannot be negative; "
 			+ "Special requests must not exceed 1000 characters; A valid source is required", e.getMessage());
@@ -186,9 +184,8 @@ class HotelManagerTest {
 	@Test
 	void reportsDateOrderAndPastArrivalTogether() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L, 1L, LocalDate.now().minusDays(2),
-						LocalDate.now().minusDays(3), 1, 0, false, false, false,
-						null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(1L,
+						new ReservationRequest(1L, LocalDate.now().minusDays(2), LocalDate.now().minusDays(3), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Check-out must be after check-in; Check-in cannot be in the past", e.getMessage());
 		verify(reservations, never()).save(any());
 	}
@@ -196,16 +193,16 @@ class HotelManagerTest {
 	@Test
 	void reportsUnknownGuestBeforeUnknownRoom() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(99L, 99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
-						 1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(99L,
+						new ReservationRequest(99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest not found", e.getMessage());
 	}
 
 	@Test
 	void reportsUnknownRoom() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L, 99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
-						1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(1L,
+						new ReservationRequest(99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Room not found", e.getMessage());
 	}
 
@@ -213,16 +210,16 @@ class HotelManagerTest {
 	void rejectsInactiveRoomBeforeCheckingCapacity() {
 		room.setActive(false);
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.createReservation(1L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
-						2, 1, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(1L,
+						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Inactive room cannot be reserved", e.getMessage());
 	}
 
 	@Test
 	void rejectsReservationOverRoomCapacity() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L, 1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7),
-						2, 1, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+				() -> manager.createReservation(1L,
+						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest count exceeds room capacity", e.getMessage());
 		verify(reservations, never()).save(any());
 	}
@@ -232,8 +229,8 @@ class HotelManagerTest {
 		LocalDate checkIn = LocalDate.now().plusDays(5);
 		LocalDate checkOut = LocalDate.now().plusDays(7);
 		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(new Reservation()));
-		IllegalStateException e = assertThrows(IllegalStateException.class, () -> manager.createReservation(1L, 1L, checkIn, checkOut, 1, 0, false, false,
-				false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "test", false));
+		IllegalStateException e = assertThrows(IllegalStateException.class, () -> manager.createReservation(1L,
+				new ReservationRequest(1L, checkIn, checkOut, 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Room is not available for these dates", e.getMessage());
 		verify(reservations, never()).save(any());
 	}
@@ -241,8 +238,8 @@ class HotelManagerTest {
 	@Test
 	void calculatePricesSummerWeekWithAllExtrasAndDiscounts() {
 		guest.setVip(true);
-		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0, true, true, true, null,
-				"DIRECT", "summer10", BigDecimal.ZERO, "CARD", "test", false);
+		Reservation r = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0, true, true, true, null, "DIRECT", "summer10"), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals(new BigDecimal("1022.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("269"), r.getExtrasAmount());
 		assertEquals(new BigDecimal("302.84"), r.getDiscountAmount());
@@ -251,8 +248,8 @@ class HotelManagerTest {
 
 	@Test
 	void calculatePricesShoulderSeasonWithoutExtrasOrDiscounts() {
-		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0, false, false, false, null,
-				"DIRECT", null, BigDecimal.ZERO, "CARD", "test", false);
+		Reservation r = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals(new BigDecimal("240.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("0"), r.getExtrasAmount());
 		assertEquals(new BigDecimal("0.00"), r.getDiscountAmount());
@@ -263,8 +260,8 @@ class HotelManagerTest {
 	@Test
 	void storesReservationDetailsWithoutDeposit() {
 		when(reservations.count()).thenReturn(41L);
-		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
-				1, 1, true, false, true, " late arrival ", "PHONE", null, BigDecimal.ZERO, "CARD", "test", false);
+		Reservation r = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 1, true, false, true, " late arrival ", "PHONE", null), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals("RSV-" + r.getCreatedAt().format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-42", r.getCode());
 		assertSame(guest, r.getGuest());
 		assertSame(room, r.getRoom());
@@ -286,9 +283,8 @@ class HotelManagerTest {
 
 	@Test
 	void confirmsReservationWhenDepositIsPaid() {
-		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4),
-				LocalDate.of(2030, 3, 6),1, 0, false, false, false, "   ",
-				"DIRECT", null, new BigDecimal("50"), "CARD", "test", false);
+		Reservation r = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, "   ", "DIRECT", null), new BigDecimal("50"), "CARD", "test", false);
 		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
 		assertEquals(new BigDecimal("50"), r.getPaidAmount());
 		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
@@ -298,8 +294,8 @@ class HotelManagerTest {
 
 	@Test
 	void logsCreationEventAndSendsConfirmation() {
-		Reservation r = manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
-				1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "anna", true);
+		Reservation r = manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("RESERVATION", event.getValue().getEntityType());
@@ -312,8 +308,8 @@ class HotelManagerTest {
 
 	@Test
 	void sendsNoConfirmationWhenNotRequest() {
-		manager.createReservation(1L, 1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6),
-									1, 0, false, false, false, null, "DIRECT", null, BigDecimal.ZERO, "CARD", "anna", false);
+		manager.createReservation(1L,
+				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "anna", false);
 		assertTrue(manager.outbox().isEmpty());
 	}
 
