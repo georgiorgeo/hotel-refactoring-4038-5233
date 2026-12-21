@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -103,5 +104,39 @@ public class HotelControllerTest {
                 .andExpect(redirectedUrl("/reservations/5"));
         verify(manager).updateReservation(5L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), "reception", true);
+    }
+
+    @Test
+    void quotePassesEveryFormValueToService() throws Exception {
+        when(manager.quoteReservation(2L, checkIn, checkOut, 2, 1, true, true, true,
+                "SUMMER10", true))
+                .thenReturn(new BigDecimal("321.00"));
+        mvc.perform(get("/quote")
+                .param("roomId", "2")
+                .param("checkIn", "2027-03-01")
+                .param("checkOut", "2027-03-04")
+                .param("adults", "2")
+                .param("children", "1")
+                .param("breakfast", "on")
+                .param("parking", "on")
+                .param("transfer", "on")
+                .param("promoCode", "SUMMER10")
+                .param("vip", "on"))
+                .andExpect(view().name("quote"))
+                .andExpect(model().attribute("quote", new BigDecimal("321.00")));
+    }
+
+    @Test
+    void quoteTreatsEmptyFieldsAsDefaults() throws Exception {
+        mvc.perform(get("/quote")
+                .param("roomId", "2")
+                .param("checkIn", "")
+                .param("checkOut", "")
+                .param("adults", "")
+                .param("children", "")
+                .param("promoCode", ""))
+                .andExpect(view().name("quote"));
+        verify(manager).quoteReservation(2L, null, null, 1, 0,
+                        false, false, false, "", false);
     }
 }
