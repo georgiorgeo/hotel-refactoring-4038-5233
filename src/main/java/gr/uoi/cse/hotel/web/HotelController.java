@@ -1,8 +1,6 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.service.CheckInRequest;
-import gr.uoi.cse.hotel.service.CheckOutRequest;
 import gr.uoi.cse.hotel.service.HotelManager;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
