@@ -474,7 +474,7 @@ public class HotelManager {
 
 	public Guest createGuest(GuestData guestData, String actor, boolean sendWelcome) {
 
-		throwIfInvalid(guestInputErrors(guestData.firstName(), guestData.lastName(), guestData.email(), guestData.phone(), guestData.country(), null));
+		throwIfInvalid(guestInputErrors(guestData, null));
 
 		Guest g = new Guest(guestData.firstName().trim(), guestData.lastName().trim(), guestData.email().trim().toLowerCase(), clean(guestData.phone()), guestData.country().trim(),
 				clean(guestData.documentNumber()));
@@ -492,7 +492,7 @@ public class HotelManager {
 							 GuestData guestData, String actor, boolean sendNotice) {
 		Guest g = getGuest(id);
 
-		throwIfInvalid(guestInputErrors(guestData.firstName(), guestData.lastName(), guestData.email(), guestData.phone(), guestData.country(), id));
+		throwIfInvalid(guestInputErrors(guestData, id));
 
 		String changes = g.getEmail() + "->" + guestData.email();
 		g.setFirstName(guestData.firstName().trim());
@@ -510,21 +510,20 @@ public class HotelManager {
 
 	}
 
-	private List<String> guestInputErrors(String firstName, String lastName,
-										  String email, String phone, String country, Long excludeId) {
+	private List<String> guestInputErrors(GuestData data, Long excludeId) {
 		List<String> errors = new ArrayList<>();
-		if (firstName == null || firstName.trim().length() < 2)
+		if (data.firstName() == null || data.firstName().trim().length() < 2)
 			errors.add("First name must contain at least 2 characters");
-		if (lastName == null || lastName.trim().length() < 2)
+		if (data.lastName() == null || data.lastName().trim().length() < 2)
 			errors.add("Last name must contain at least 2 characters");
-		if (email == null || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
+		if (data.email() == null || !data.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
 			errors.add("Valid email is required");
-		if (email != null && guests.findByEmailIgnoreCase(email.trim())
+		if (data.email() != null && guests.findByEmailIgnoreCase(data.email().trim())
 				.filter(x -> excludeId == null || !excludeId.equals(x.getId())).isPresent())
 			errors.add("Email already registered");
-		if (phone != null && !phone.isBlank() && !phone.matches("[+0-9 ()-]{7,25}"))
+		if (data.phone() != null && !data.phone().isBlank() && !data.phone().matches("[+0-9 ()-]{7,25}"))
 			errors.add("Invalid phone");
-		if (country == null || country.isBlank())
+		if (data.country() == null || data.country().isBlank())
 			errors.add("Country is required");
 
 		return errors;
