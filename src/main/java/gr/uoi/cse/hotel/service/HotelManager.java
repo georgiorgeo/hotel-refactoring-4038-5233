@@ -472,37 +472,36 @@ public class HotelManager {
 
 	}
 
-	public Guest createGuest(String firstName, String lastName, String email, String phone, String country,
-			String documentNumber, boolean vip, String actor, boolean sendWelcome) {
+	public Guest createGuest(GuestData guestData, String actor, boolean sendWelcome) {
 
-		throwIfInvalid(guestInputErrors(firstName, lastName, email, phone, country, null));
+		throwIfInvalid(guestInputErrors(guestData.firstName(), guestData.lastName(), guestData.email(), guestData.phone(), guestData.country(), null));
 
-		Guest g = new Guest(firstName.trim(), lastName.trim(), email.trim().toLowerCase(), clean(phone), country.trim(),
-				clean(documentNumber));
-		g.setVip(vip);
+		Guest g = new Guest(guestData.firstName().trim(), guestData.lastName().trim(), guestData.email().trim().toLowerCase(), clean(guestData.phone()), guestData.country().trim(),
+				clean(guestData.documentNumber()));
+		g.setVip(guestData.vip());
 		g = guests.save(g);
 		logEvent("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" +
-					vip, LocalDateTime.now());
+				guestData.vip(), LocalDateTime.now());
 		if (sendWelcome)
 			sendEmail(g.getEmail(), "Welcome", "Welcome " + g.getFirstName());
 		return g;
 
 	}
 
-	public Guest updateGuest(Long id, String firstName, String lastName, String email, String phone, String country,
-			String documentNumber, boolean vip, String actor, boolean sendNotice) {
+	public Guest updateGuest(Long id,
+							 GuestData guestData, String actor, boolean sendNotice) {
 		Guest g = getGuest(id);
 
-		throwIfInvalid(guestInputErrors(firstName, lastName, email, phone, country, id));
+		throwIfInvalid(guestInputErrors(guestData.firstName(), guestData.lastName(), guestData.email(), guestData.phone(), guestData.country(), id));
 
-		String changes = g.getEmail() + "->" + email;
-		g.setFirstName(firstName.trim());
-		g.setLastName(lastName.trim());
-		g.setEmail(email.trim().toLowerCase());
-		g.setPhone(clean(phone));
-		g.setCountry(country.trim());
-		g.setDocumentNumber(clean(documentNumber));
-		g.setVip(vip);
+		String changes = g.getEmail() + "->" + guestData.email();
+		g.setFirstName(guestData.firstName().trim());
+		g.setLastName(guestData.lastName().trim());
+		g.setEmail(guestData.email().trim().toLowerCase());
+		g.setPhone(clean(guestData.phone()));
+		g.setCountry(guestData.country().trim());
+		g.setDocumentNumber(clean(guestData.documentNumber()));
+		g.setVip(guestData.vip());
 		guests.save(g);
 		logEvent("GUEST", id, "UPDATED", actor, changes, LocalDateTime.now());
 		if (sendNotice)

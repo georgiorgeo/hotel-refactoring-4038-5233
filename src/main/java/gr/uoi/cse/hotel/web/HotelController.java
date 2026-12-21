@@ -1,8 +1,8 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
+import gr.uoi.cse.hotel.service.GuestData;
 import gr.uoi.cse.hotel.service.HotelManager;
-import gr.uoi.cse.hotel.service.QuoteRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -208,7 +208,7 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
 		try {
-			manager.createGuest(firstName, lastName, email, phone, country, documentNumber, vip, actor, sendWelcome);
+			manager.createGuest(new GuestData(firstName, lastName, email, phone, country, documentNumber, vip), actor, sendWelcome);
 			f.addFlashAttribute("message", "Guest created");
 			return "redirect:/guests";
 
@@ -227,7 +227,7 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendNotice, RedirectAttributes f) {
 		try {
-			manager.updateGuest(id, firstName, lastName, email, phone, country, documentNumber, vip, actor, sendNotice);
+			manager.updateGuest(id, new GuestData(firstName, lastName, email, phone, country, documentNumber, vip), actor, sendNotice);
 			f.addFlashAttribute("message", "Guest updated");
 			return "redirect:/guests";
 

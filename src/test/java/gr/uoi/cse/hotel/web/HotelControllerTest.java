@@ -1,6 +1,7 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
+import gr.uoi.cse.hotel.service.GuestData;
 import gr.uoi.cse.hotel.service.HotelManager;
 import gr.uoi.cse.hotel.service.QuoteRequest;
 import gr.uoi.cse.hotel.service.ReservationRequest;
@@ -156,8 +157,8 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("sendWelcome", "false"))
                 .andExpect(redirectedUrl("/guests"));
-        verify(manager).createGuest("Nikos", "Papas", "nikos@example.com", "6900000000",
-                "Greece", "AB123", true, "anna", false);
+        verify(manager).createGuest(
+                new GuestData("Nikos", "Papas", "nikos@example.com", "6900000000", "Greece", "AB123", true), "anna", false);
     }
 
     @Test
@@ -168,8 +169,8 @@ public class HotelControllerTest {
                         .param("email", "nikos@example.com")
                         .param("country", "Greece"))
                 .andExpect(redirectedUrl("/guests"));
-        verify(manager).createGuest("Nikos", "Papas", "nikos@example.com", null,
-                "Greece", null, false, "reception", true);
+        verify(manager).createGuest(
+                new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "reception", true);
     }
 
     @Test
@@ -185,8 +186,8 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("sendNotice", "false"))
                 .andExpect(redirectedUrl("/guests"));
-        verify(manager).updateGuest(3L, "Nikos", "Papas", "nikos@example.com", "6900000000",
-                "Greece", "AB123", true, "anna", false);
+        verify(manager).updateGuest(3L,
+                new GuestData("Nikos", "Papas", "nikos@example.com", "6900000000", "Greece", "AB123", true), "anna", false);
     }
 
     @Test
@@ -197,7 +198,7 @@ public class HotelControllerTest {
                         .param("email", "nikos@example.com")
                         .param("country", "Greece"))
                 .andExpect(redirectedUrl("/guests"));
-        verify(manager).updateGuest(3L, "Nikos", "Papas", "nikos@example.com", null,
-                "Greece", null, false, "reception", true);
+        verify(manager).updateGuest(3L,
+                new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "reception", true);
     }
 }

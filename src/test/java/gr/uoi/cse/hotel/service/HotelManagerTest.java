@@ -645,23 +645,23 @@ class HotelManagerTest {
 	@Test
 	void reportsAllInvalidGuestFieldsInOrderOnCreate() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createGuest(" A ", null, null, "abc", " ", null, false, "anna", false));
+				() -> manager.createGuest(new GuestData(" A ", null, null, "abc", " ", null, false), "anna", false));
 		assertEquals("First name must contain at least 2 characters; Last name must contain at least 2 characters; "
 				+ "Valid email is required; Invalid phone; Country is required", e.getMessage());
 	}
 
 	@Test
 	void createsGuestWithoutPhone() {
-		assertDoesNotThrow(() -> manager.createGuest("Nikos", "Papas", "nikos@example.com", null,
-				"Greece", null, false, "anna", false));
+		assertDoesNotThrow(() -> manager.createGuest(
+				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "anna", false));
 	}
 
 	@Test
 	void rejectsEmailAlreadyRegisteredOnCreate() {
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(guest));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createGuest("Nikos", "Papas", "maria@example.com", null,
-						"Greece", null, false, "anna", false));
+				() -> manager.createGuest(
+						new GuestData("Nikos", "Papas", "maria@example.com", null, "Greece", null, false), "anna", false));
 		assertEquals("Email already registered", e.getMessage());
 	}
 
@@ -670,8 +670,8 @@ class HotelManagerTest {
 		Guest same = mock(Guest.class);
 		when(same.getId()).thenReturn(1L);
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(same));
-		assertDoesNotThrow(() -> manager.updateGuest(1L, "Maria", "Doe", "maria@example.com",
-				"", "Greece", null, false, "anna", false));
+		assertDoesNotThrow(() -> manager.updateGuest(1L,
+				new GuestData("Maria", "Doe", "maria@example.com", "", "Greece", null, false), "anna", false));
 	}
 
 	@Test
@@ -680,8 +680,8 @@ class HotelManagerTest {
 		when(other.getId()).thenReturn(7L);
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(other));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateGuest(1L, "Maria", "Doe", "maria@example.com", null,
-						"Greece", null, false, "anna", false));
+				() -> manager.updateGuest(1L,
+						new GuestData("Maria", "Doe", "maria@example.com", null, "Greece", null, false), "anna", false));
 		assertEquals("Email already registered", e.getMessage());
 	}
 
@@ -692,8 +692,8 @@ class HotelManagerTest {
 		when(saved.getEmail()).thenReturn("nikos@example.com");
 		when(saved.getFirstName()).thenReturn("Nikos");
 		when(guests.save(any())).thenReturn(saved);
-		manager.createGuest("Nikos", "Papas", "nikos@example.com", null,
-				"Greece", null, true, "anna", true);
+		manager.createGuest(
+				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, true), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("GUEST", event.getValue().getEntityType());
@@ -707,8 +707,8 @@ class HotelManagerTest {
 
 	@Test
 	void logsGuestUpdateAndSendsNotice() {
-		manager.updateGuest(1L, "Maria", "Doe", "Maria.New@Example.com", null,
-				"Greece", null, false, "anna", true);
+		manager.updateGuest(1L,
+				new GuestData("Maria", "Doe", "Maria.New@Example.com", null, "Greece", null, false), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("GUEST", event.getValue().getEntityType());
