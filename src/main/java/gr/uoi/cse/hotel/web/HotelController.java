@@ -117,13 +117,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}/check-in")
-	public String checkIn(@PathVariable Long id, @RequestParam int actualAdults,
-			@RequestParam(defaultValue = "0") int actualChildren, @RequestParam String documentNumber,
-			@RequestParam(defaultValue = "false") boolean roomInspected, @RequestParam(required = false) String notes,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
+	public String checkIn(@PathVariable Long id, CheckInForm form, RedirectAttributes f) {
 		try {
-			manager.checkIn(id, new CheckInRequest(actualAdults, actualChildren, documentNumber, roomInspected, notes), actor, sendWelcome);
+			manager.checkIn(id, form.toRequest(), form.getActor(), form.isSendWelcome());
 			f.addFlashAttribute("message", "Guest checked in");
 
 		} catch (RuntimeException e) {
@@ -135,13 +131,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}/check-out")
-	public String checkOut(@PathVariable Long id, @RequestParam(defaultValue = "0") BigDecimal minibar,
-			@RequestParam(defaultValue = "0") BigDecimal damages, @RequestParam(defaultValue = "0") BigDecimal lateFee,
-			@RequestParam(defaultValue = "CARD") String paymentMethod, @RequestParam String paymentReference,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean emailInvoice, RedirectAttributes f) {
+	public String checkOut(@PathVariable Long id, CheckOutForm form, RedirectAttributes f) {
 		try {
-			manager.checkOut(id, new CheckOutRequest(minibar, damages, lateFee, paymentMethod, paymentReference), actor, emailInvoice);
+			manager.checkOut(id, form.toRequest(), form.getActor(), form.isEmailInvoice());
 			f.addFlashAttribute("message", "Guest checked out");
 
 		} catch (RuntimeException e) {
