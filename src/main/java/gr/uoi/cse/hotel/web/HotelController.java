@@ -52,21 +52,10 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations")
-	public String create(@RequestParam Long guestId, @RequestParam Long roomId,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut, @RequestParam int adults,
-			@RequestParam(defaultValue = "0") int children, @RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean airportTransfer,
-			@RequestParam(required = false) String specialRequests, @RequestParam String source,
-			@RequestParam(required = false) String promoCode, @RequestParam(defaultValue = "0") BigDecimal deposit,
-			@RequestParam(defaultValue = "CARD") String paymentMethod,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendConfirmation, RedirectAttributes f) {
+	public String create(ReservationForm form, RedirectAttributes f) {
 		try {
-			Reservation r = manager.createReservation(guestId,
-					new ReservationRequest(roomId, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, promoCode), deposit, paymentMethod, actor,
-					sendConfirmation);
+			Reservation r = manager.createReservation(form.getGuestId(), form.toRequest(), form.getDeposit(),
+					form.getPaymentMethod(), form.getActor(), form.isSendConfirmation());
 			f.addFlashAttribute("message", "Reservation " + r.getCode() + " created");
 			return "redirect:/reservations/" + r.getId();
 
@@ -95,18 +84,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}")
-	public String update(@PathVariable Long id, @RequestParam Long roomId,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut, @RequestParam int adults,
-			@RequestParam(defaultValue = "0") int children, @RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean airportTransfer,
-			@RequestParam(required = false) String specialRequests, @RequestParam String source,
-			@RequestParam(required = false) String promoCode, @RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean notifyGuest, RedirectAttributes f) {
+	public String update(@PathVariable Long id, ReservationForm form, RedirectAttributes f) {
 		try {
-			manager.updateReservation(id,
-					new ReservationRequest(roomId, checkIn, checkOut, adults, children, breakfast, parking, airportTransfer, specialRequests, source, promoCode), actor, notifyGuest);
+			manager.updateReservation(id, form.toRequest(), form.getActor(), form.isNotifyGuest());
 			f.addFlashAttribute("message", "Reservation updated");
 			return "redirect:/reservations/" + id;
 
