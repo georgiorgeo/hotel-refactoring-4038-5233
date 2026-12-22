@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,15 +31,17 @@ public class HotelManager {
 	private final ReservationRepository reservations;
 	private final PaymentService paymentService;
 	private final NotificationService notifications;
+	private final ReportService reportService;
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b,
 			NotificationService n, PricingService pr, ReservationSearchService rs,
-						RoomService ro, PaymentService ps, GuestService gs, StayService ss) {
+						RoomService ro, PaymentService ps, GuestService gs, StayService ss, ReportService rp) {
 		reservationSearch = rs;
 		reservations = b;
 		paymentService = ps;
 		roomService = ro;
 		stayService = ss;
+		reportService = rp;
 		guestService = gs;
 		notifications = n;
 		pricing = pr;
@@ -276,6 +277,10 @@ public class HotelManager {
 
 	}
 
+	public String managementReport(LocalDate from,  LocalDate to, boolean includeCancelled, boolean details, String format) {
+		return reportService.managementReport(from, to, includeCancelled, details, format);
+	}
+
 	public Guest createGuest(GuestData guestData, String actor, boolean sendWelcome) {
 		return guestService.createGuest(guestData, actor, sendWelcome);
 	}
@@ -295,42 +300,6 @@ public class HotelManager {
 	public Payment recordPayment(Long id, BigDecimal amount, String method, String reference, String actor,
 			boolean sendReceipt) {
 		return paymentService.recordPayment(id, amount, method, reference, actor, sendReceipt);
-	}
-
-	public String managementReport(LocalDate from, LocalDate to, boolean includeCancelled, boolean details,
-			String format) {
-		if (from == null || to == null || to.isBefore(from))
-			throw new IllegalArgumentException("Invalid report dates");
-		List<Reservation> list = reservations.findAllByOrderByCheckInDateDesc().stream()
-				.filter(r -> !r.getCheckInDate().isBefore(from) && !r.getCheckInDate().isAfter(to))
-				.filter(r -> includeCancelled || r.getStatus() != ReservationStatus.CANCELLED).toList();
-		BigDecimal revenue = list.stream().filter(r -> r.getStatus() != ReservationStatus.CANCELLED)
-				.map(Reservation::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-		long nights = list.stream().mapToLong(
-				r -> daysBetween(r.getCheckInDate(), r.getCheckOutDate())).sum();
-		StringBuilder b = new StringBuilder();
-		if ("CSV".equalsIgnoreCase(format)) {
-			b.append("code,guest,room,arrival,status,total\n");
-			for (Reservation r : list)
-				b.append(r.getCode()).append(',').append(r.getGuest().getFullName()).append(',')
-						.append(r.getRoom().getNumber()).append(',').append(r.getCheckInDate()).append(',')
-						.append(r.getStatus()).append(',').append(r.getTotalAmount()).append('\n');
-
-		} else {
-			b.append("HOTEL MANAGEMENT REPORT\nPeriod: ").append(from).append(" - ").append(to)
-					.append("\nReservations: ").append(list.size()).append("\nRoom nights: ").append(nights)
-					.append("\nRevenue: EUR ").append(revenue).append('\n');
-			if (details)
-				for (Reservation r : list)
-					b.append(r.getCode()).append(" | ").append(r.getGuest().getFullName()).append(" | room ")
-							.append(r.getRoom().getNumber()).append(" | ").append(r.getStatus()).append(" | EUR ")
-							.append(r.getTotalAmount()).append('\n');
-
-		}
-		notifications.logEvent("REPORT", null, "GENERATED", "manager",
-				"period=" + from + "/" + to + ", rows=" + list.size(), LocalDateTime.now());
-		return b.toString();
-
 	}
 
 	public void markRoomClean(Long id, boolean inspected, String employee) {
@@ -353,10 +322,6 @@ public class HotelManager {
 	public Reservation getReservation(Long id) {
 		return reservationSearch.getReservation(id);
 
-	}
-
-	private long daysBetween(LocalDate from, LocalDate to) {
-		return Duration.between(from.atStartOfDay(), to.atStartOfDay()).toDays();
 	}
 
 	public List<Room> allRooms() {

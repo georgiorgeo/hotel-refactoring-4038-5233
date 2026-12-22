@@ -32,7 +32,8 @@ class HotelManagerTest {
 		manager = new HotelManager(rooms, guests, reservations, notifications, new PricingService(),
 				reservationSearch, new RoomService(rooms, notifications),
 				new PaymentService(payments, reservations, reservationSearch, notifications), new GuestService(guests, notifications),
-				new StayService(reservations, guests, rooms, reservationSearch, paymentService, notifications));
+				new StayService(reservations, guests, rooms, reservationSearch, paymentService, notifications),
+				new ReportService(reservations, notifications));
 		room = new Room("102", RoomType.DOUBLE, 2, new BigDecimal("100"));
 		guest = new Guest("Maria", "Doe", "maria@example.com", "6900000000", "Greece", "AA123");
 		when(rooms.findById(1L)).thenReturn(Optional.of(room));
