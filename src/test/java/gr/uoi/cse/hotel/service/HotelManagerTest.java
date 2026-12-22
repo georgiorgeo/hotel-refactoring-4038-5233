@@ -19,6 +19,7 @@ class HotelManagerTest {
 	ReservationRepository reservations = mock(ReservationRepository.class);
 	PaymentRepository payments = mock(PaymentRepository.class);
 	EventRepository events = mock(EventRepository.class);
+	NotificationService notifications = new NotificationService(events);
 	HotelManager manager;
 
 	Room room;
@@ -26,7 +27,8 @@ class HotelManagerTest {
 
 	@BeforeEach
 	void setup() {
-		manager = new HotelManager(rooms, guests, reservations, payments, new NotificationService(events), new PricingService(), new ReservationSearchService(reservations));
+		manager = new HotelManager(rooms, guests, reservations, payments, new NotificationService(events), new PricingService(),
+				new ReservationSearchService(reservations), new RoomService(rooms, notifications));
 		room = new Room("102", RoomType.DOUBLE, 2, new BigDecimal("100"));
 		guest = new Guest("Maria", "Doe", "maria@example.com", "6900000000", "Greece", "AA123");
 		when(rooms.findById(1L)).thenReturn(Optional.of(room));

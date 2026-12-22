@@ -24,17 +24,19 @@ public class HotelManager {
 	private final GuestRepository guests;
 	private final PricingService pricing;
 	private final ReservationSearchService reservationSearch;
+	private final RoomService roomService;
 	private final ReservationRepository reservations;
 	private final PaymentRepository payments;
 	private final NotificationService notifications;
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
-			NotificationService n, PricingService pr, ReservationSearchService rs) {
+			NotificationService n, PricingService pr, ReservationSearchService rs, RoomService ro) {
 		rooms = r;
 		guests = g;
 		reservationSearch = rs;
 		reservations = b;
 		payments = p;
+		roomService = ro;
 		notifications = n;
 		pricing = pr;
 
@@ -55,7 +57,7 @@ public class HotelManager {
 		if (request.checkIn() == null || request.checkOut() == null || !request.checkOut().isAfter(request.checkIn()))
 			throw new IllegalArgumentException("Check-out must be after check-in");
 
-		Room room = getRoom(request.roomId());
+		Room room = roomService.getRoom(request.roomId());
 
 		if (request.adults() < 1 || request.adults() + request.children() > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
@@ -144,7 +146,7 @@ public class HotelManager {
 
 	private Room findReservableRoom(Long roomId, int adults, int children) {
 
-		Room room = getRoom(roomId);
+		Room room = roomService.getRoom(roomId);
 
 		if (!room.isActive())
 			throw new IllegalStateException("Inactive room cannot be reserved");
@@ -463,13 +465,7 @@ public class HotelManager {
 
 	public void markRoomClean(Long id, boolean inspected, String employee) {
 
-		Room r = getRoom(id);
-
-		if (!inspected)
-			throw new IllegalArgumentException("Room inspection is required");
-		r.setClean(true);
-		rooms.save(r);
-		notifications.logEvent("ROOM", id, "CLEANED", employee, "room=" + r.getNumber(), LocalDateTime.now());
+		roomService.markRoomClean(id, inspected, employee);
 	}
 
 	public List<HotelEvent> events() {
@@ -492,10 +488,6 @@ public class HotelManager {
 	public Guest getGuest(Long id) {
 		return guests.findById(id).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
 
-	}
-
-	private Room getRoom(Long id) {
-		return rooms.findById(id).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 	}
 
 	private long daysBetween(LocalDate from, LocalDate to) {
