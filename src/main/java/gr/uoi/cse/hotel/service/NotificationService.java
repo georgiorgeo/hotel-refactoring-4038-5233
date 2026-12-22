@@ -29,16 +29,13 @@ public class NotificationService {
 
     public List<HotelEvent> events() {
         return events.findTop100ByOrderByOccurredAtDesc();
-
     }
 
     public List<String> outbox() {
         return List.copyOf(outbox);
-
     }
 
     public void clearOutbox() {
         outbox.clear();
-
     }
 }

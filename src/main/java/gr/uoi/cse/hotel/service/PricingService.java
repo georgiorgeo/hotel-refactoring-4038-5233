@@ -55,9 +55,9 @@ public class PricingService {
         BigDecimal discount = BigDecimal.ZERO;
         if (quote.vip())
             discount = discount.add(subtotal.multiply(VIP_DISCOUNT_RATE));
-        if ("SUMMER10".equalsIgnoreCase(quote.promoCode()))
+        if (PROMO_CODE.equalsIgnoreCase(quote.promoCode()))
             discount = discount.add(roomAmount.multiply(PROMO_DISCOUNT_RATE));
-        if (nights >= 7)
+        if (nights >= LONG_STAY_MIN_NIGHTS)
             discount = discount.add(roomAmount.multiply(LONG_STAY_DISCOUNT_RATE));
         BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
 
@@ -75,7 +75,7 @@ public class PricingService {
         return BigDecimal.ZERO;
     }
 
-    public BigDecimal oneNightPrice(Reservation r) {
+    private BigDecimal oneNightPrice(Reservation r) {
         long nights = Math.max(1, ChronoUnit.DAYS.between(r.getCheckInDate(), r.getCheckOutDate()));
         return r.getRoomAmount().divide(new BigDecimal(nights), 2, RoundingMode.HALF_UP);
     }
