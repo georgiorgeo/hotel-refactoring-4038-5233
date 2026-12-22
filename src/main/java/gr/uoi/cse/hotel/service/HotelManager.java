@@ -1,16 +1,19 @@
 package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.repository.*;
-
+import gr.uoi.cse.hotel.repository.GuestRepository;
+import gr.uoi.cse.hotel.repository.PaymentRepository;
+import gr.uoi.cse.hotel.repository.ReservationRepository;
+import gr.uoi.cse.hotel.repository.RoomRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.ArrayList;
+import java.util.List;
 //cs Large Class
 /** Intentionally oversized application service for a refactoring exercise. */
 @Service
@@ -34,16 +37,15 @@ public class HotelManager {
 	private final ReservationRepository reservations;
 
 	private final PaymentRepository payments;
-	private final EventRepository events;
-	private final List<String> outbox = new CopyOnWriteArrayList<>();
+	private final NotificationService notifications;
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
-			EventRepository e) {
+			NotificationService n) {
 		rooms = r;
 		guests = g;
 		reservations = b;
 		payments = p;
-		events = e;
+		notifications = n;
 
 	}
 
@@ -126,10 +128,10 @@ public class HotelManager {
 		if (hasDeposit)
 			recordPaymentInternal(r, deposit, paymentMethod, "DEPOSIT-" + r.getCode(), actor);
 
-		logEvent("RESERVATION", r.getId(), "CREATED", actor, "room=" + room.getNumber() + ", total=" + price.totalAmount(), now);
+		notifications.logEvent("RESERVATION", r.getId(), "CREATED", actor, "room=" + room.getNumber() + ", total=" + price.totalAmount(), now);
 
 		if (sendConfirmation)
-			sendEmail(guest.getEmail(), "Reservation " + r.getCode(), "Stay " + request.checkIn() + " to " + request.checkOut() + ", total EUR " + price.totalAmount());
+			notifications.sendEmail(guest.getEmail(), "Reservation " + r.getCode(), "Stay " + request.checkIn() + " to " + request.checkOut() + ", total EUR " + price.totalAmount());
 
 		return r;
 
@@ -291,14 +293,6 @@ public class HotelManager {
 		r.setUpdatedAt(LocalDateTime.now());
 	}
 
-	private void logEvent(String entityType, Long entityId, String action, String actor, String details, LocalDateTime occurredAt) {
-		events.save(new HotelEvent(entityType, entityId, action, actor, details, occurredAt));
-	}
-
-	private void sendEmail(String to, String subject, String body) {
-		outbox.add("TO=" + to + "|SUBJECT=" + subject + "|BODY=" + body);
-	}
-
 	// cs: 1. Long Parameter List 2. Long Method 3. Duplicate code (above method)
 	public Reservation updateReservation(Long id,
 										 ReservationRequest request, String actor, boolean notifyGuest) {
@@ -319,9 +313,9 @@ public class HotelManager {
 		applyChanges(r, room, request, price);
 
 		reservations.save(r);
-		logEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now());
+		notifications.logEvent("RESERVATION", id, "UPDATED", actor, changes, LocalDateTime.now());
 		if (notifyGuest)
-			sendEmail(r.getGuest().getEmail(), "Reservation updated", changes);
+			notifications.sendEmail(r.getGuest().getEmail(), "Reservation updated", changes);
 		return r;
 
 	}
@@ -347,10 +341,10 @@ public class HotelManager {
 		r.setStatus(ReservationStatus.CANCELLED);
 		r.setUpdatedAt(LocalDateTime.now());
 		reservations.save(r);
-		logEvent("RESERVATION", id, "CANCELLED", actor, "reason=" + reason.trim()
+		notifications.logEvent("RESERVATION", id, "CANCELLED", actor, "reason=" + reason.trim()
 			+ ", fee=" + fee + ", refund=" + refundAmount, LocalDateTime.now());
 		if (notifyGuest)
-			sendEmail(r.getGuest().getEmail(), "Reservation cancelled", "Cancellation fee EUR " + fee + ", refund EUR " + refundAmount);
+			notifications.sendEmail(r.getGuest().getEmail(), "Reservation cancelled", "Cancellation fee EUR " + fee + ", refund EUR " + refundAmount);
 		return r;
 
 	}
@@ -402,10 +396,10 @@ public class HotelManager {
 		reservations.save(r);
 		guests.save(r.getGuest());
 		rooms.save(r.getRoom());
-		logEvent("RESERVATION", id, "CHECKED_IN", actor,
+		notifications.logEvent("RESERVATION", id, "CHECKED_IN", actor,
 				"guests=" + (checkInRequest.actualAdults() + checkInRequest.actualChildren()) + ", notes=" + clean(checkInRequest.notes()), LocalDateTime.now());
 		if (sendWelcome)
-			sendEmail(r.getGuest().getEmail(), "Welcome", "Welcome to our hotel. Room " + r.getRoom().getNumber());
+			notifications.sendEmail(r.getGuest().getEmail(), "Welcome", "Welcome to our hotel. Room " + r.getRoom().getNumber());
 		return r;
 
 	}
@@ -433,10 +427,10 @@ public class HotelManager {
 		reservations.save(r);
 		rooms.save(r.getRoom());
 		guests.save(r.getGuest());
-		logEvent("RESERVATION", id, "CHECKED_OUT", actor,
+		notifications.logEvent("RESERVATION", id, "CHECKED_OUT", actor,
 				"extra charges=" + charges + ", total=" + r.getTotalAmount(), LocalDateTime.now());
 		if (emailInvoice)
-			sendEmail(r.getGuest().getEmail(),
+			notifications.sendEmail(r.getGuest().getEmail(),
 					"Invoice " + r.getCode(), "Total EUR " + r.getTotalAmount() + ", paid EUR " + r.getPaidAmount());
 		return r;
 
@@ -447,7 +441,7 @@ public class HotelManager {
 		Reservation r = getReservation(id);
 		Payment p = recordPaymentInternal(r, amount, method, reference, actor);
 		if (sendReceipt)
-			sendEmail(r.getGuest().getEmail(), "Payment receipt", "Received EUR " + amount + " for " + r.getCode());
+			notifications.sendEmail(r.getGuest().getEmail(), "Payment receipt", "Received EUR " + amount + " for " + r.getCode());
 		return p;
 	}
 
@@ -466,7 +460,7 @@ public class HotelManager {
 		if (r.getStatus() == ReservationStatus.PENDING)
 			r.setStatus(ReservationStatus.CONFIRMED);
 		reservations.save(r);
-		logEvent("PAYMENT", p.getId(), "RECEIVED", actor,
+		notifications.logEvent("PAYMENT", p.getId(), "RECEIVED", actor,
 				"reservation=" + r.getCode() + ", amount=" + amount, LocalDateTime.now());
 		return p;
 
@@ -480,10 +474,10 @@ public class HotelManager {
 				clean(guestData.documentNumber()));
 		g.setVip(guestData.vip());
 		g = guests.save(g);
-		logEvent("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" +
+		notifications.logEvent("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" +
 				guestData.vip(), LocalDateTime.now());
 		if (sendWelcome)
-			sendEmail(g.getEmail(), "Welcome", "Welcome " + g.getFirstName());
+			notifications.sendEmail(g.getEmail(), "Welcome", "Welcome " + g.getFirstName());
 		return g;
 
 	}
@@ -503,9 +497,9 @@ public class HotelManager {
 		g.setDocumentNumber(clean(guestData.documentNumber()));
 		g.setVip(guestData.vip());
 		guests.save(g);
-		logEvent("GUEST", id, "UPDATED", actor, changes, LocalDateTime.now());
+		notifications.logEvent("GUEST", id, "UPDATED", actor, changes, LocalDateTime.now());
 		if (sendNotice)
-			sendEmail(g.getEmail(), "Profile updated", "Your guest profile was updated");
+			notifications.sendEmail(g.getEmail(), "Profile updated", "Your guest profile was updated");
 		return g;
 
 	}
@@ -559,7 +553,7 @@ public class HotelManager {
 							.append(r.getTotalAmount()).append('\n');
 
 		}
-		logEvent("REPORT", null, "GENERATED", "manager",
+		notifications.logEvent("REPORT", null, "GENERATED", "manager",
 				"period=" + from + "/" + to + ", rows=" + list.size(), LocalDateTime.now());
 		return b.toString();
 
@@ -573,7 +567,19 @@ public class HotelManager {
 			throw new IllegalArgumentException("Room inspection is required");
 		r.setClean(true);
 		rooms.save(r);
-		logEvent("ROOM", id, "CLEANED", employee, "room=" + r.getNumber(), LocalDateTime.now());
+		notifications.logEvent("ROOM", id, "CLEANED", employee, "room=" + r.getNumber(), LocalDateTime.now());
+	}
+
+	public List<HotelEvent> events() {
+		return notifications.events();
+	}
+
+	public List<String> outbox() {
+		return notifications.outbox();
+	}
+
+	public void clearOutbox() {
+		notifications.clearOutbox();
 	}
 
 	public Reservation getReservation(Long id) {
@@ -616,21 +622,6 @@ public class HotelManager {
 
 	public List<Payment> payments(Long id) {
 		return payments.findByReservationIdOrderByPaidAt(id);
-
-	}
-
-	public List<HotelEvent> events() {
-		return events.findTop100ByOrderByOccurredAtDesc();
-
-	}
-
-	public List<String> outbox() {
-		return List.copyOf(outbox);
-
-	}
-
-	public void clearOutbox() {
-		outbox.clear();
 
 	}
 
