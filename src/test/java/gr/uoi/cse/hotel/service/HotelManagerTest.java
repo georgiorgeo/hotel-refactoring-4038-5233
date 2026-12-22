@@ -29,11 +29,13 @@ class HotelManagerTest {
 	void setup() {
 		ReservationSearchService reservationSearch = new ReservationSearchService(reservations);
 		PaymentService paymentService = new PaymentService(payments, reservations, reservationSearch, notifications);
+		RoomService roomService = new RoomService(rooms, notifications);
+		GuestService guestService = new GuestService(guests, notifications);
 		manager = new HotelManager(rooms, guests, reservations, notifications, new PricingService(),
 				reservationSearch, new RoomService(rooms, notifications),
 				new PaymentService(payments, reservations, reservationSearch, notifications), new GuestService(guests, notifications),
 				new StayService(reservations, guests, rooms, reservationSearch, paymentService, notifications),
-				new ReportService(reservations, notifications));
+				new ReportService(reservations, notifications), new ReservationService(reservations, reservationSearch, roomService, guestService, new PricingService(), paymentService, notifications));
 		room = new Room("102", RoomType.DOUBLE, 2, new BigDecimal("100"));
 		guest = new Guest("Maria", "Doe", "maria@example.com", "6900000000", "Greece", "AA123");
 		when(rooms.findById(1L)).thenReturn(Optional.of(room));
