@@ -22,15 +22,17 @@ public class HotelManager {
 
 	private final RoomRepository rooms;
 	private final GuestRepository guests;
-	private final ReservationRepository reservations;
 	private final PricingService pricing;
+	private final ReservationSearchService reservationSearch;
+	private final ReservationRepository reservations;
 	private final PaymentRepository payments;
 	private final NotificationService notifications;
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
-			NotificationService n, PricingService pr) {
+			NotificationService n, PricingService pr, ReservationSearchService rs) {
 		rooms = r;
 		guests = g;
+		reservationSearch = rs;
 		reservations = b;
 		payments = p;
 		notifications = n;
@@ -38,44 +40,10 @@ public class HotelManager {
 
 	}
 
+
 	public List<Reservation> searchReservations(String query, String status, LocalDate from, LocalDate to,
-			String source, boolean unpaidOnly) {
-
-		List<Reservation> result = new ArrayList<>(reservations.findAllByOrderByCheckInDateDesc());
-
-		if (query != null && !query.isBlank()) {
-			String q = query.trim().toLowerCase();
-			result = result.stream()
-					.filter(x -> x.getCode().toLowerCase().contains(q)
-							|| x.getGuest().getFullName().toLowerCase().contains(q)
-							|| x.getGuest().getEmail().toLowerCase().contains(q)
-							|| x.getRoom().getNumber().toLowerCase().contains(q))
-					.toList();
-
-		}
-
-		if (status != null && !status.isBlank() && !status.equals("ALL")) {
-			ReservationStatus s = ReservationStatus.valueOf(status);
-			result = result.stream().filter(x -> x.getStatus() == s).toList();
-
-		}
-
-		if (from != null)
-			result = result.stream().filter(x -> !x.getCheckOutDate().isBefore(from)).toList();
-
-		if (to != null)
-			result = result.stream().filter(x -> !x.getCheckInDate().isAfter(to)).toList();
-
-		if (source != null && !source.isBlank() && !source.equals("ALL"))
-			result = result.stream().filter(x -> source.equalsIgnoreCase(x.getSource())).toList();
-
-		if (unpaidOnly)
-			result = result.stream().filter(
-					x -> x.getPaymentStatus() != PaymentStatus.PAID && x.getStatus() != ReservationStatus.CANCELLED)
-					.toList();
-
-		return result;
-
+												String source, boolean unpaidOnly) {
+		return reservationSearch.searchReservations(query, status, from, to, source, unpaidOnly);
 	}
 
 	// cs: 1. long parameter list
@@ -517,7 +485,7 @@ public class HotelManager {
 	}
 
 	public Reservation getReservation(Long id) {
-		return reservations.findById(id).orElseThrow(() -> new IllegalArgumentException("Reservation not found"));
+		return reservationSearch.getReservation(id);
 
 	}
 
@@ -550,7 +518,7 @@ public class HotelManager {
 	}
 
 	public List<Reservation> allReservations() {
-		return reservations.findAllByOrderByCheckInDateDesc();
+		return reservationSearch.allReservations();
 
 	}
 
