@@ -872,5 +872,24 @@ class HotelManagerTest {
 	r.setPaymentStatus(paymentStatus);
 	return r;
 	}
+
+	@Test
+	void reportsCsvRowsAndTextDetails() {
+		Reservation confirmed = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		confirmed.setCheckInDate(LocalDate.of(2027, 2, 1));
+		confirmed.setCheckOutDate(LocalDate.of(2027, 2, 4));
+		Reservation cancelled = reservation(ReservationStatus.CANCELLED, new BigDecimal("90"));
+		cancelled.setCheckInDate(LocalDate.of(2027, 2, 10));
+		cancelled.setCheckOutDate(LocalDate.of(2027, 2, 12));
+		when(reservations.findAllByOrderByCheckInDateDesc()).thenReturn(List.of(cancelled, confirmed));
+		LocalDate from = LocalDate.of(2027, 2, 1);
+		LocalDate to = LocalDate.of(2027, 2, 28);
+
+		assertEquals("code,guest,room,arrival,status,total\n" + "RSV-X,Maria Doe,102,2027-02-01,CONFIRMED,200\n",
+				manager.managementReport(from, to, false, false, "CSV"));
+		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 2\nRoom nights: 5\n"
+					+ "Revenue: EUR 200\n" + "RSV-X | Maria Doe | room 102 | CANCELLED | EUR 90\n"
+					+ "RSV-X | Maria Doe | room 102 | CONFIRMED | EUR 200\n", manager.managementReport(from, to, true, true, "TEXT"));
+	}
 }
 
