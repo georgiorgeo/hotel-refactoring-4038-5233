@@ -20,32 +20,21 @@ import java.util.List;
 @Transactional
 public class HotelManager {
 
-	private static final BigDecimal HIGH_SEASON_RATE = new BigDecimal("1.40");
-	private static final BigDecimal SHOULDER_SEASON_RATE = new BigDecimal("1.20");
-	private static final BigDecimal WEEKEND_RATE = new BigDecimal("1.15");
-	private static final int BREAKFAST_PRICE_PER_PERSON_PER_NIGHT = 12;
-	private static final int PARKING_PRICE_PER_NIGHT = 8;
-	private static final BigDecimal AIRPORT_TRANSFER_PRICE = new BigDecimal("45");
-	private static final BigDecimal VIP_DISCOUNT_RATE = new BigDecimal("0.10");
-	private static final String PROMO_CODE = "SUMMER10";
-	private static final BigDecimal PROMO_DISCOUNT_RATE = new BigDecimal("0.10");
-	private static final int LONG_STAY_MIN_NIGHTS = 7;
-	private static final BigDecimal LONG_STAY_DISCOUNT_RATE = new BigDecimal("0.07");
-
 	private final RoomRepository rooms;
 	private final GuestRepository guests;
 	private final ReservationRepository reservations;
-
+	private final PricingService pricing;
 	private final PaymentRepository payments;
 	private final NotificationService notifications;
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
-			NotificationService n) {
+			NotificationService n, PricingService pr) {
 		rooms = r;
 		guests = g;
 		reservations = b;
 		payments = p;
 		notifications = n;
+		pricing = pr;
 
 	}
 
@@ -103,7 +92,7 @@ public class HotelManager {
 		if (request.adults() < 1 || request.adults() + request.children() > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
 
-		return calculatePrice(room, request).totalAmount();
+		return pricing.calculatePrice(room, request).totalAmount();
 
 	}
 
@@ -117,7 +106,7 @@ public class HotelManager {
 
 		ensureRoomAvailable(request.roomId(), request.checkIn(), request.checkOut(), null);
 
-		PriceBreakdown price = calculatePrice(room,request.toQuote(guest.isVip()));
+		PriceBreakdown price = pricing.calculatePrice(room,request.toQuote(guest.isVip()));
 
 
 		LocalDateTime now = LocalDateTime.now();
@@ -202,45 +191,6 @@ public class HotelManager {
 			throw new IllegalStateException("Room is not available for these dates");
 	}
 
-    private PriceBreakdown calculatePrice(Room room, QuoteRequest quote) {
-
-        long nights = daysBetween(quote.checkIn(), quote.checkOut());
-        BigDecimal roomAmount = BigDecimal.ZERO;
-
-        for (int i = 0; i < nights; i++) {
-            LocalDate day = quote.checkIn().plusDays(i);
-            BigDecimal rate = room.getBasePrice();
-            Month month = day.getMonth();
-            if (month == Month.JULY || month == Month.AUGUST)
-                rate = rate.multiply(HIGH_SEASON_RATE);
-            else if (month == Month.JUNE || month == Month.SEPTEMBER)
-                rate = rate.multiply(SHOULDER_SEASON_RATE);
-            if (day.getDayOfWeek() == DayOfWeek.FRIDAY || day.getDayOfWeek() == DayOfWeek.SATURDAY)
-                rate = rate.multiply(WEEKEND_RATE);
-            roomAmount = roomAmount.add(rate);
-        }
-
-        BigDecimal extras = BigDecimal.ZERO;
-        if (quote.breakfast())
-            extras = extras.add(new BigDecimal(BREAKFAST_PRICE_PER_PERSON_PER_NIGHT * (quote.adults() + quote.children()) * nights));
-        if (quote.parking())
-            extras = extras.add(new BigDecimal(PARKING_PRICE_PER_NIGHT * nights));
-        if (quote.airportTransfer())
-            extras = extras.add(AIRPORT_TRANSFER_PRICE);
-
-        BigDecimal subtotal = roomAmount.add(extras);
-        BigDecimal discount = BigDecimal.ZERO;
-        if (quote.vip())
-            discount = discount.add(subtotal.multiply(VIP_DISCOUNT_RATE));
-        if ("SUMMER10".equalsIgnoreCase(quote.promoCode()))
-            discount = discount.add(roomAmount.multiply(PROMO_DISCOUNT_RATE));
-        if (nights >= 7)
-            discount = discount.add(roomAmount.multiply(LONG_STAY_DISCOUNT_RATE));
-        BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
-
-        return new PriceBreakdown(roomAmount, extras, discount, total);
-    }
-
 	private Reservation buildReservation(Guest guest, Room room, ReservationRequest request, PriceBreakdown price,
 										 boolean hasDeposit, LocalDateTime now) {
 
@@ -307,7 +257,7 @@ public class HotelManager {
 		Room room = findReservableRoom(request.roomId(), request.adults(), request.children());
 		ensureRoomAvailable(request.roomId(), request.checkIn(), request.checkOut(), id);
 
-		PriceBreakdown price = calculatePrice(room, request.toQuote(r.getGuest().isVip()));
+		PriceBreakdown price = pricing.calculatePrice(room, request.toQuote(r.getGuest().isVip()));
 
 		String changes = describeChanges(r, room, request.checkIn(), request.checkOut(), price);
 		applyChanges(r, room, request, price);
@@ -331,7 +281,7 @@ public class HotelManager {
 		if (reason == null || reason.trim().length() < 5)
 			throw new IllegalArgumentException("Cancellation reason must have at least 5 characters");
 
-		BigDecimal fee = waiveFee ? BigDecimal.ZERO : calculateCancellationFee(r);
+		BigDecimal fee = waiveFee ? BigDecimal.ZERO : pricing.calculateCancellationFee(r);
 
 		BigDecimal refundAmount = r.getPaidAmount().subtract(fee).max(BigDecimal.ZERO);
 
@@ -347,22 +297,6 @@ public class HotelManager {
 			notifications.sendEmail(r.getGuest().getEmail(), "Reservation cancelled", "Cancellation fee EUR " + fee + ", refund EUR " + refundAmount);
 		return r;
 
-	}
-
-	private BigDecimal calculateCancellationFee(Reservation r) {
-		long daysUntilCheckIn = daysBetween(LocalDate.now(), r.getCheckInDate());
-		if (daysUntilCheckIn < 1)
-			return r.getTotalAmount();
-		if (daysUntilCheckIn < 3)
-			return r.getTotalAmount().multiply(new BigDecimal("0.50"));
-		if (daysUntilCheckIn < 7)
-			return oneNightPrice(r);
-		return BigDecimal.ZERO;
-	}
-
-	private BigDecimal oneNightPrice(Reservation r) {
-		long nights = Math.max(1, daysBetween(r.getCheckInDate(), r.getCheckOutDate()));
-		return r.getRoomAmount().divide(new BigDecimal(nights), 2, RoundingMode.HALF_UP);
 	}
 
 	private void issueRefund(Reservation r, BigDecimal amount) {
