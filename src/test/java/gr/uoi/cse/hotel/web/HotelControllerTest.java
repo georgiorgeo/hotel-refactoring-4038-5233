@@ -1,6 +1,6 @@
 package gr.uoi.cse.hotel.web;
 
-import gr.uoi.cse.hotel.model.Reservation;
+import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -199,5 +200,64 @@ public class HotelControllerTest {
                 .andExpect(redirectedUrl("/reservations/5"));
         verify(manager).checkOut(5L,
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
+    }
+
+    @Test
+    void reservationListPassesFiltersAndDefaultsToService() throws Exception {
+        mvc.perform(get("/reservations")
+                        .param("query", "maria")
+                        .param("status", "PENDING")
+                        .param("from", "2027-03-01")
+                        .param("to", "2027-03-04")
+                        .param("source", "PHONE")
+                        .param("unpaidOnly", "on"))
+                .andExpect(view().name("reservations"));
+        verify(manager).searchReservations("maria", "PENDING", checkIn, checkOut, "PHONE", true);
+        mvc.perform(get("/reservations"))
+                .andExpect(view().name("reservations"));
+        verify(manager).searchReservations(null, "ALL", null, null, "ALL", false);
+    }
+
+    @Test
+    void reservationPagesShowTheirData() throws Exception {
+        Room room = new Room("102", RoomType.DOUBLE, 2, new BigDecimal("100"));
+        Guest guest = new Guest("Nikos", "Papas", "nikos@example.com", null, "Greece", null);
+        Reservation reservation = new Reservation();
+        reservation.setRoom(room);
+        reservation.setGuest(guest);
+        when(manager.getReservation(5L)).thenReturn(reservation);
+        when(manager.payments(5L)).thenReturn(List.of());
+        when(manager.activeRooms()).thenReturn(List.of(room));
+        when(manager.allGuests()).thenReturn(List.of(guest));
+        mvc.perform(get("/reservations/5"))
+                .andExpect(view().name("reservation-detail"))
+                .andExpect(model().attribute("reservation", reservation))
+                .andExpect(model().attribute("payments", List.of()));
+        mvc.perform(get("/reservations/5/edit"))
+                .andExpect(view().name("reservation-form"))
+                .andExpect(model().attribute("reservation", reservation))
+                .andExpect(model().attribute("rooms", List.of(room)))
+                .andExpect(model().attribute("guests", List.of(guest)));
+        mvc.perform(get("/reservations/new"))
+                .andExpect(view().name("reservation-form"));
+    }
+
+    @Test
+    void cancelAndPaymentPassValuesAndDefaultsToService() throws Exception {
+        mvc.perform(post("/reservations/5/cancel")
+                        .param("reason", "change of plans"))
+                .andExpect(redirectedUrl("/reservations/5"))
+                .andExpect(flash().attribute("message", "Reservation cancelled"));
+        verify(manager).cancelReservation(5L, "change of plans", false, true, "reception", true);
+        mvc.perform(get("/reservations"))
+                .andExpect(view().name("reservations"));
+        verify(manager).searchReservations(null, "ALL", null, null, "ALL", false);
+        mvc.perform(post("/reservations/5/payments")
+                        .param("amount", "50.00")
+                        .param("method", "CASH")
+                        .param("reference", "REF-1"))
+                .andExpect(redirectedUrl("/reservations/5"))
+                .andExpect(flash().attribute("message", "Payment recorded"));
+        verify(manager).recordPayment(5L, new BigDecimal("50.00"), "CASH", "REF-1", "reception", true);
     }
 }
