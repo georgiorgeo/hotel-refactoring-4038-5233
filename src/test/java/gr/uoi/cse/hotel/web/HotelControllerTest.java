@@ -1,15 +1,15 @@
 package gr.uoi.cse.hotel.web;
 
-import gr.uoi.cse.hotel.model.*;
+import gr.uoi.cse.hotel.model.Reservation;
 import gr.uoi.cse.hotel.service.*;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -201,4 +201,27 @@ public class HotelControllerTest {
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
 
+    @Test
+    void reportPassesEveryValueToServiceAndReturnsCsvFile() throws Exception {
+        when(manager.managementReport(checkIn, checkOut, true, false, "CSV")).thenReturn ("csv data");
+        mvc.perform(get("/reports/export")
+                        .param("from", "2027-03-01")
+                        .param("to", "2027-03-04")
+                        .param("includeCancelled", "true")
+                        .param("details", "false")
+                        .param("format", "CSV"))
+                .andExpect(header().string("Content-Disposition","attachment;filename=hotel-report.csv"))
+                .andExpect(content().string("csv data"));
+
+    }
+
+    @Test
+    void reportUsesDefaultsForMissingOptionalValues() throws Exception {
+        when(manager.managementReport(checkIn, checkOut, false, true, "TEXT")).thenReturn ("text data");
+        mvc.perform(get("/reports/export")
+                        .param("from", "2027-03-01")
+                        .param("to", "2027-03-04"))
+                .andExpect(header().string("Content-Disposition","attachment;filename=hotel-report.txt"))
+                .andExpect(content().string("text data"));
+    }
 }
