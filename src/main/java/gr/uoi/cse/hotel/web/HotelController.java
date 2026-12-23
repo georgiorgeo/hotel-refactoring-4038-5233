@@ -172,56 +172,6 @@ public class HotelController {
 
 	}
 
-	@GetMapping("/guests")
-	public String guests(Model m) {
-		m.addAttribute("guests", manager.allGuests());
-		return "guests";
-
-	}
-
-	@GetMapping("/guests/new")
-	public String newGuest() {
-		return "guest-form";
-
-	}
-
-	@GetMapping("/guests/{id}/edit")
-	public String editGuest(@PathVariable Long id, Model m) {
-		m.addAttribute("guest", manager.getGuest(id));
-		return "guest-form";
-
-	}
-
-	@PostMapping("/guests")
-	public String createGuest(GuestForm form, RedirectAttributes f) {
-		try {
-			manager.createGuest(form.toData(), form.getActor(), form.isSendWelcome());
-			f.addFlashAttribute("message", "Guest created");
-			return "redirect:/guests";
-
-		} catch (RuntimeException e) {
-			f.addFlashAttribute("error", e.getMessage());
-			return "redirect:/guests/new";
-
-		}
-
-	}
-
-	@PostMapping("/guests/{id}")
-	public String updateGuest(@PathVariable Long id, GuestForm form, RedirectAttributes f) {
-		try {
-			manager.updateGuest(id, form.toData(), form.getActor(), form.isSendNotice());
-			f.addFlashAttribute("message", "Guest updated");
-			return "redirect:/guests";
-
-		} catch (RuntimeException e) {
-			f.addFlashAttribute("error", e.getMessage());
-			return "redirect:/guests/" + id + "/edit";
-
-		}
-
-	}
-
 	@PostMapping("/rooms/{id}/clean")
 	public String clean(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean inspected,
 			@RequestParam(defaultValue = "housekeeping") String employee, RedirectAttributes f) {

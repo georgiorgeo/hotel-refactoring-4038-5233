@@ -64,7 +64,7 @@ public class GuestService {
 
     }
 
-    public List<String> guestInputErrors(GuestData data, Long excludeId) {
+    private List<String> guestInputErrors(GuestData data, Long excludeId) {
         List<String> errors = new ArrayList<>();
         if (data.firstName() == null || data.firstName().trim().length() < 2)
             errors.add("First name must contain at least 2 characters");

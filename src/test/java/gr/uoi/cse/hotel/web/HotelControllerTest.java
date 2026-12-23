@@ -143,63 +143,9 @@ public class HotelControllerTest {
                 new QuoteRequest(2L, null, null, 1, 0, false, false, false, "", false));
     }
 
-    @Test
-    void createGuestPassesEveryFormValueToService() throws Exception {
-        mvc.perform(post("/guests")
-                        .param("firstName", "Nikos")
-                        .param("lastName", "Papas")
-                        .param("email", "nikos@example.com")
-                        .param("phone", "6900000000")
-                        .param("country", "Greece")
-                        .param("documentNumber", "AB123")
-                        .param("vip", "on")
-                        .param("actor", "anna")
-                        .param("sendWelcome", "false"))
-                .andExpect(redirectedUrl("/guests"));
-        verify(manager).createGuest(
-                new GuestData("Nikos", "Papas", "nikos@example.com", "6900000000", "Greece", "AB123", true), "anna", false);
-    }
 
-    @Test
-    void createGuestUsesDefaultsForMissingOptionalValues() throws Exception {
-        mvc.perform(post("/guests")
-                        .param("firstName", "Nikos")
-                        .param("lastName", "Papas")
-                        .param("email", "nikos@example.com")
-                        .param("country", "Greece"))
-                .andExpect(redirectedUrl("/guests"));
-        verify(manager).createGuest(
-                new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "reception", true);
-    }
 
-    @Test
-    void updateGuestPassesEveryFormValueToService() throws Exception {
-        mvc.perform(post("/guests/3")
-                        .param("firstName", "Nikos")
-                        .param("lastName", "Papas")
-                        .param("email", "nikos@example.com")
-                        .param("phone", "6900000000")
-                        .param("country", "Greece")
-                        .param("documentNumber", "AB123")
-                        .param("vip", "on")
-                        .param("actor", "anna")
-                        .param("sendNotice", "false"))
-                .andExpect(redirectedUrl("/guests"));
-        verify(manager).updateGuest(3L,
-                new GuestData("Nikos", "Papas", "nikos@example.com", "6900000000", "Greece", "AB123", true), "anna", false);
-    }
 
-    @Test
-    void updateGuestUsesDefaultsForMissingOptionalValues() throws Exception {
-        mvc.perform(post("/guests/3")
-                        .param("firstName", "Nikos")
-                        .param("lastName", "Papas")
-                        .param("email", "nikos@example.com")
-                        .param("country", "Greece"))
-                .andExpect(redirectedUrl("/guests"));
-        verify(manager).updateGuest(3L,
-                new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "reception", true);
-    }
 
     @Test
     void checkInPassesEveryFormValueToService() throws Exception {
@@ -255,18 +201,4 @@ public class HotelControllerTest {
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
 
-    @Test
-    void guestPagesShowGuests() throws Exception {
-        Guest guest = new Guest("Nikos", "Papas", "nikos@example.com", null, "Greece", null);
-        when(manager.allGuests()).thenReturn(List.of(guest));
-        when(manager.getGuest(3L)).thenReturn(guest);
-        mvc.perform(get("/guests"))
-                .andExpect(view().name("guests"))
-                .andExpect(model().attribute("guests", List.of(guest)));
-        mvc.perform(get("/guests/new"))
-                .andExpect(view().name("guest-form"));
-        mvc.perform(get("/guests/3/edit"))
-                .andExpect(view().name("guest-form"))
-                .andExpect(model().attribute("guest", guest));
-    }
 }
