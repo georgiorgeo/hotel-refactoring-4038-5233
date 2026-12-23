@@ -20,15 +20,6 @@ public class HotelController {
 
 	}
 
-	@GetMapping("/")
-	public String dashboard(Model m) {
-		m.addAttribute("reservations", manager.allReservations());
-		m.addAttribute("rooms", manager.allRooms());
-		m.addAttribute("guests", manager.allGuests());
-		return "dashboard";
-
-	}
-
 	@GetMapping("/reservations")
 	public String reservations(@RequestParam(required = false) String query,
 			@RequestParam(defaultValue = "ALL") String status,
@@ -168,42 +159,6 @@ public class HotelController {
 
 			}
 		return "quote";
-
-	}
-
-	@PostMapping("/rooms/{id}/clean")
-	public String clean(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean inspected,
-			@RequestParam(defaultValue = "housekeeping") String employee, RedirectAttributes f) {
-		try {
-			manager.markRoomClean(id, inspected, employee);
-			f.addFlashAttribute("message", "Room marked clean");
-
-		} catch (RuntimeException e) {
-			f.addFlashAttribute("error", e.getMessage());
-
-		}
-		return "redirect:/";
-
-	}
-
-	@GetMapping("/events")
-	public String events(Model m) {
-		m.addAttribute("events", manager.events());
-		return "events";
-
-	}
-
-	@GetMapping("/outbox")
-	public String outbox(Model m) {
-		m.addAttribute("messages", manager.outbox());
-		return "outbox";
-
-	}
-
-	@PostMapping("/outbox/clear")
-	public String clear() {
-		manager.clearOutbox();
-		return "redirect:/outbox";
 
 	}
 
