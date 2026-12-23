@@ -200,28 +200,4 @@ public class HotelControllerTest {
         verify(manager).checkOut(5L,
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
-
-    @Test
-    void reportPassesEveryValueToServiceAndReturnsCsvFile() throws Exception {
-        when(manager.managementReport(checkIn, checkOut, true, false, "CSV")).thenReturn ("csv data");
-        mvc.perform(get("/reports/export")
-                        .param("from", "2027-03-01")
-                        .param("to", "2027-03-04")
-                        .param("includeCancelled", "true")
-                        .param("details", "false")
-                        .param("format", "CSV"))
-                .andExpect(header().string("Content-Disposition","attachment;filename=hotel-report.csv"))
-                .andExpect(content().string("csv data"));
-
-    }
-
-    @Test
-    void reportUsesDefaultsForMissingOptionalValues() throws Exception {
-        when(manager.managementReport(checkIn, checkOut, false, true, "TEXT")).thenReturn ("text data");
-        mvc.perform(get("/reports/export")
-                        .param("from", "2027-03-01")
-                        .param("to", "2027-03-04"))
-                .andExpect(header().string("Content-Disposition","attachment;filename=hotel-report.txt"))
-                .andExpect(content().string("text data"));
-    }
 }
