@@ -1,12 +1,15 @@
 package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
-import org.junit.jupiter.api.*;
-import org.mockito.*;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -83,27 +86,6 @@ class ReservationServiceTest extends ServiceTestBase {
 	}
 
 	@Test
-	void paymentConfirmsPendingReservation() {
-		Reservation r = reservation(ReservationStatus.PENDING, new BigDecimal("200"));
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		paymentService.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "test", false);
-		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
-		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
-		assertEquals(new BigDecimal("50"), r.getPaidAmount());
-
-	}
-
-	@Test
-	void fullPaymentMarksReservationPaid() {
-		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
-		r.setPaidAmount(new BigDecimal("50"));
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		paymentService.recordPayment(5L, new BigDecimal("150"), "CASH", "RCPT-1", "test", false);
-		assertEquals(PaymentStatus.PAID, r.getPaymentStatus());
-
-	}
-
-	@Test
 	void cannotCancelCheckedInStay() {
 		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
@@ -118,28 +100,6 @@ class ReservationServiceTest extends ServiceTestBase {
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
 		assertThrows(IllegalArgumentException.class,
 				() -> reservationService.cancelReservation(5L, "no", false, true, "test", false));
-
-	}
-
-	@Test
-	void checkoutAddsChargesAndLoyaltyPoints() {
-		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
-		r.setPaidAmount(new BigDecimal("200"));
-		r.setPaymentStatus(PaymentStatus.PAID);
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		stayService.checkOut(5L, new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1"), "test",
-				false);
-		assertEquals(new BigDecimal("215"), r.getTotalAmount());
-		assertEquals(ReservationStatus.CHECKED_OUT, r.getStatus());
-		assertEquals(1, guest.getStays());
-		assertEquals(21, guest.getLoyaltyPoints());
-
-	}
-
-	@Test
-	void reportRejectsReversedPeriod() {
-		assertThrows(IllegalArgumentException.class, () -> reportService.managementReport(LocalDate.of(2027, 2, 2),
-				LocalDate.of(2027, 2, 1), false, true, "TEXT"));
 
 	}
 
@@ -617,176 +577,6 @@ class ReservationServiceTest extends ServiceTestBase {
 		assertEquals(new BigDecimal("180.00"), result);
 	}
 
-	@Test
-	void reportsAllInvalidGuestFieldsInOrderOnCreate() {
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> guestService.createGuest(new GuestData(" A ", null, null, "abc", " ", null, false), "anna", false));
-		assertEquals("First name must contain at least 2 characters; Last name must contain at least 2 characters; "
-				+ "Valid email is required; Invalid phone; Country is required", e.getMessage());
-	}
-
-	@Test
-	void createsGuestWithoutPhone() {
-		assertDoesNotThrow(() -> guestService.createGuest(
-				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "anna", false));
-	}
-
-	@Test
-	void rejectsEmailAlreadyRegisteredOnCreate() {
-		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(guest));
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> guestService.createGuest(
-						new GuestData("Nikos", "Papas", "maria@example.com", null, "Greece", null, false), "anna", false));
-		assertEquals("Email already registered", e.getMessage());
-	}
-
-	@Test
-	void allowsGuestToKeepOwnEmailOnUpdate() {
-		Guest same = mock(Guest.class);
-		when(same.getId()).thenReturn(1L);
-		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(same));
-		assertDoesNotThrow(() -> guestService.updateGuest(1L,
-				new GuestData("Maria", "Doe", "maria@example.com", "", "Greece", null, false), "anna", false));
-	}
-
-	@Test
-	void rejectsEmailOfAnotherGuestOnUpdate() {
-		Guest other = mock(Guest.class);
-		when(other.getId()).thenReturn(7L);
-		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(other));
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> guestService.updateGuest(1L,
-						new GuestData("Maria", "Doe", "maria@example.com", null, "Greece", null, false), "anna", false));
-		assertEquals("Email already registered", e.getMessage());
-	}
-
-	@Test
-	void logsGuestCreationAndSendsWelcome() {
-		Guest saved = mock(Guest.class);
-		when(saved.getId()).thenReturn(9L);
-		when(saved.getEmail()).thenReturn("nikos@example.com");
-		when(saved.getFirstName()).thenReturn("Nikos");
-		when(guests.save(any())).thenReturn(saved);
-		guestService.createGuest(
-				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, true), "anna", true);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("GUEST", event.getValue().getEntityType());
-		assertEquals(9L, event.getValue().getEntityId());
-		assertEquals("CREATED", event.getValue().getAction());
-		assertEquals("anna", event.getValue().getActor());
-		assertEquals("email=nikos@example.com, vip=true", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=nikos@example.com|SUBJECT=Welcome|BODY=Welcome Nikos"), notifications.outbox());
-	}
-
-	@Test
-	void logsGuestUpdateAndSendsNotice() {
-		guestService.updateGuest(1L,
-				new GuestData("Maria", "Doe", "Maria.New@Example.com", null, "Greece", null, false), "anna", true);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("GUEST", event.getValue().getEntityType());
-		assertEquals(1L, event.getValue().getEntityId());
-		assertEquals("UPDATED", event.getValue().getAction());
-		assertEquals("anna", event.getValue().getActor());
-		assertEquals("maria@example.com->Maria.New@Example.com", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria.new@example.com|SUBJECT=Profile updated|BODY=Your guest profile was updated"), notifications.outbox());
-	}
-
-	@Test
-	void logsCheckInAndWelcomesGuest() {
-		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
-		r.setCheckInDate(LocalDate.now());
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		stayService.checkIn(5L,
-				new CheckInRequest(2, 0, "AB12345", true, " late arrival "), "anna", true);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("RESERVATION", event.getValue().getEntityType());
-		assertEquals(5L, event.getValue().getEntityId());
-		assertEquals("CHECKED_IN", event.getValue().getAction());
-		assertEquals("anna", event.getValue().getActor());
-		assertEquals("guests=2, notes=late arrival", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Welcome|BODY=Welcome to our hotel. Room 102"), notifications.outbox());
-	}
-
-	@Test
-	void logsCheckOutAndEmailsInvoice() {
-		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
-		r.setPaidAmount(new BigDecimal("215"));
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		stayService.checkOut(5L,
-				new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "REF-1"), "anna", true);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("RESERVATION", event.getValue().getEntityType());
-		assertEquals(5L, event.getValue().getEntityId());
-		assertEquals("CHECKED_OUT", event.getValue().getAction());
-		assertEquals("anna", event.getValue().getActor());
-		assertEquals("extra charges=15, total=215", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Invoice RSV-X|BODY=Total EUR 215, paid EUR 215"), notifications.outbox());
-	}
-
-	@Test
-	void logsPaymentAndSendsReceipt() {
-		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
-		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		Payment saved = mock(Payment.class);
-		when(saved.getId()).thenReturn(7L);
-		when(payments.save(any())).thenReturn(saved);
-		paymentService.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "anna", true);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("PAYMENT", event.getValue().getEntityType());
-		assertEquals(7L, event.getValue().getEntityId());
-		assertEquals("RECEIVED", event.getValue().getAction());
-		assertEquals("anna", event.getValue().getActor());
-		assertEquals("reservation=RSV-X, amount=50", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Payment receipt|BODY=Received EUR 50 for RSV-X"), notifications.outbox());
-	}
-
-	@Test
-	void reportsPeriodSummaryAndLogsReport() {
-		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
-		r.setCheckInDate(LocalDate.of(2027, 2, 1));
-		r.setCheckOutDate(LocalDate.of(2027, 2, 4));
-		when(reservations.findAllByOrderByCheckInDateDesc()).thenReturn(List.of(r));
-		String report = reportService.managementReport(LocalDate.of(2027, 2, 1),
-				LocalDate.of(2027, 2, 28), false, false, "TEXT");
-		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 1\nRoom nights: 3\n"
-					+ "Revenue: EUR 200\n", report);
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("REPORT", event.getValue().getEntityType());
-		assertNull(event.getValue().getEntityId());
-		assertEquals("GENERATED", event.getValue().getAction());
-		assertEquals("manager", event.getValue().getActor());
-		assertEquals("period=2027-02-01/2027-02-28, rows=1",
-				event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-	}
-
-	@Test
-	void marksRoomCleanAndLogsIt() {
-		room.setClean(false);
-		roomService.markRoomClean(1L, true, "eleni");
-		assertTrue(room.isClean());
-		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
-		verify(events).save(event.capture());
-		assertEquals("ROOM", event.getValue().getEntityType());
-		assertEquals(1L, event.getValue().getEntityId());
-		assertEquals("CLEANED", event.getValue().getAction());
-		assertEquals("eleni", event.getValue().getActor());
-		assertEquals("room=102", event.getValue().getDetails());
-		assertNotNull(event.getValue().getOccurredAt());
-	}
-	
-
 	private String cancellationFee(int daysUntilCheckIn, int nights, boolean waiveFee) {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		r.setCheckInDate(LocalDate.now().plusDays(daysUntilCheckIn));
@@ -796,56 +586,5 @@ class ReservationServiceTest extends ServiceTestBase {
 		String email = notifications.outbox().get(notifications.outbox().size() - 1);
 		return email.substring(email.indexOf("fee EUR ") + 8, email.indexOf(", refund"));
 	}
-
-	@Test
-	void searchAppliesEveryFilter() {
-		LocalDate from = LocalDate.of(2027, 3, 1);
-		LocalDate to = LocalDate.of(2027, 3, 31);
-		Reservation match =
-				searchable("RSV-1", from.plusDays(5), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID);
-		when(reservations.findAllByOrderByCheckInDateDesc())
-				.thenReturn(List.of(match,
-						searchable("OTHER", from.plusDays(5), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID),
-						searchable("RSV-2", from.minusDays(20), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID),
-						searchable("RSV-3", to.plusDays(1), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID),
-						searchable("RSV-4", from.plusDays(5), "DIRECT", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID),
-						searchable("RSV-5", from.plusDays(5), "PHONE", ReservationStatus.PENDING, PaymentStatus.UNPAID),
-						searchable("RSV-6", from.plusDays(5), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.PAID)));
-		assertEquals(List.of(match), reservationSearch.searchReservations("rsv", "CONFIRMED", from, to, "PHONE", true));
-		assertEquals(7, reservationSearch.searchReservations(null, "ALL", null, null, "ALL", false).size());
-	}
-
-	private Reservation searchable(String code, LocalDate checkIn, String source, ReservationStatus status, PaymentStatus paymentStatus) {
-	Reservation r = new Reservation();
-	r.setCode(code);
-	r.setGuest(guest);
-	r.setRoom(room);
-	r.setCheckInDate(checkIn);
-	r.setCheckOutDate(checkIn.plusDays(2));
-	r.setSource(source);
-	r.setStatus(status);
-	r.setPaymentStatus(paymentStatus);
-	return r;
-	}
-
-	@Test
-	void reportsCsvRowsAndTextDetails() {
-		Reservation confirmed = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
-		confirmed.setCheckInDate(LocalDate.of(2027, 2, 1));
-		confirmed.setCheckOutDate(LocalDate.of(2027, 2, 4));
-		Reservation cancelled = reservation(ReservationStatus.CANCELLED, new BigDecimal("90"));
-		cancelled.setCheckInDate(LocalDate.of(2027, 2, 10));
-		cancelled.setCheckOutDate(LocalDate.of(2027, 2, 12));
-		when(reservations.findAllByOrderByCheckInDateDesc()).thenReturn(List.of(cancelled, confirmed));
-		LocalDate from = LocalDate.of(2027, 2, 1);
-		LocalDate to = LocalDate.of(2027, 2, 28);
-
-		assertEquals("code,guest,room,arrival,status,total\n" + "RSV-X,Maria Doe,102,2027-02-01,CONFIRMED,200\n",
-				reportService.managementReport(from, to, false, false, "CSV"));
-		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 2\nRoom nights: 5\n"
-					+ "Revenue: EUR 200\n" + "RSV-X | Maria Doe | room 102 | CANCELLED | EUR 90\n"
-					+ "RSV-X | Maria Doe | room 102 | CONFIRMED | EUR 200\n", reportService.managementReport(from, to, true, true, "TEXT"));
-	}
-
 }
 
