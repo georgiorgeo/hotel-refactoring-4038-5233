@@ -9,6 +9,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -253,4 +255,18 @@ public class HotelControllerTest {
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
 
+    @Test
+    void guestPagesShowGuests() throws Exception {
+        Guest guest = new Guest("Nikos", "Papas", "nikos@example.com", null, "Greece", null);
+        when(manager.allGuests()).thenReturn(List.of(guest));
+        when(manager.getGuest(3L)).thenReturn(guest);
+        mvc.perform(get("/guests"))
+                .andExpect(view().name("guests"))
+                .andExpect(model().attribute("guests", List.of(guest)));
+        mvc.perform(get("/guests/new"))
+                .andExpect(view().name("guest-form"));
+        mvc.perform(get("/guests/3/edit"))
+                .andExpect(view().name("guest-form"))
+                .andExpect(model().attribute("guest", guest));
+    }
 }
