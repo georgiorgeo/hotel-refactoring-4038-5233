@@ -1,7 +1,7 @@
 package gr.uoi.cse.hotel.web;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.service.HotelManager;
+import gr.uoi.cse.hotel.service.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,13 +11,23 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Controller
-public class HotelController {
+public class ReservationController {
 
-	private final HotelManager manager;
+	private final ReservationSearchService reservationSearch;
+	private final ReservationService reservationService;
+	private final StayService stayService;
+	private final PaymentService paymentService;
+	private final RoomService roomService;
+	private final GuestService guestService;
 
-	public HotelController(HotelManager m) {
-		manager = m;
-
+	public ReservationController(ReservationSearchService reservationSearch, ReservationService reservationService,
+								 StayService stayService, PaymentService paymentService, RoomService roomService, GuestService guestService) {
+		this.reservationSearch = reservationSearch;
+		this.reservationService = reservationService;
+		this.stayService = stayService;
+		this.paymentService = paymentService;
+		this.roomService = roomService;
+		this.guestService = guestService;
 	}
 
 	@GetMapping("/reservations")
@@ -27,7 +37,7 @@ public class HotelController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
 			@RequestParam(defaultValue = "ALL") String source, @RequestParam(defaultValue = "false") boolean unpaidOnly,
 			Model m) {
-		m.addAttribute("reservations", manager.searchReservations(query, status, from, to, source, unpaidOnly));
+		m.addAttribute("reservations", reservationSearch.searchReservations(query, status, from, to, source, unpaidOnly));
 		m.addAttribute("statuses", ReservationStatus.values());
 		return "reservations";
 
@@ -43,7 +53,7 @@ public class HotelController {
 	@PostMapping("/reservations")
 	public String create(ReservationForm form, RedirectAttributes f) {
 		try {
-			Reservation r = manager.createReservation(form.getGuestId(), form.toRequest(), form.getDeposit(),
+			Reservation r = reservationService.createReservation(form.getGuestId(), form.toRequest(), form.getDeposit(),
 					form.getPaymentMethod(), form.getActor(), form.isSendConfirmation());
 			f.addFlashAttribute("message", "Reservation " + r.getCode() + " created");
 			return "redirect:/reservations/" + r.getId();
@@ -58,15 +68,15 @@ public class HotelController {
 
 	@GetMapping("/reservations/{id}")
 	public String reservation(@PathVariable Long id, Model m) {
-		m.addAttribute("reservation", manager.getReservation(id));
-		m.addAttribute("payments", manager.payments(id));
+		m.addAttribute("reservation", reservationSearch.getReservation(id));
+		m.addAttribute("payments", paymentService.payments(id));
 		return "reservation-detail";
 
 	}
 
 	@GetMapping("/reservations/{id}/edit")
 	public String edit(@PathVariable Long id, Model m) {
-		m.addAttribute("reservation", manager.getReservation(id));
+		m.addAttribute("reservation", reservationSearch.getReservation(id));
 		addReservationChoices(m);
 		return "reservation-form";
 
@@ -75,7 +85,7 @@ public class HotelController {
 	@PostMapping("/reservations/{id}")
 	public String update(@PathVariable Long id, ReservationForm form, RedirectAttributes f) {
 		try {
-			manager.updateReservation(id, form.toRequest(), form.getActor(), form.isNotifyGuest());
+			reservationService.updateReservation(id, form.toRequest(), form.getActor(), form.isNotifyGuest());
 			f.addFlashAttribute("message", "Reservation updated");
 			return "redirect:/reservations/" + id;
 
@@ -93,7 +103,7 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean notifyGuest, RedirectAttributes f) {
 		try {
-			manager.cancelReservation(id, reason, waiveFee, refund, actor, notifyGuest);
+			reservationService.cancelReservation(id, reason, waiveFee, refund, actor, notifyGuest);
 			f.addFlashAttribute("message", "Reservation cancelled");
 
 		} catch (RuntimeException e) {
@@ -107,7 +117,7 @@ public class HotelController {
 	@PostMapping("/reservations/{id}/check-in")
 	public String checkIn(@PathVariable Long id, CheckInForm form, RedirectAttributes f) {
 		try {
-			manager.checkIn(id, form.toRequest(), form.getActor(), form.isSendWelcome());
+			stayService.checkIn(id, form.toRequest(), form.getActor(), form.isSendWelcome());
 			f.addFlashAttribute("message", "Guest checked in");
 
 		} catch (RuntimeException e) {
@@ -121,7 +131,7 @@ public class HotelController {
 	@PostMapping("/reservations/{id}/check-out")
 	public String checkOut(@PathVariable Long id, CheckOutForm form, RedirectAttributes f) {
 		try {
-			manager.checkOut(id, form.toRequest(), form.getActor(), form.isEmailInvoice());
+			stayService.checkOut(id, form.toRequest(), form.getActor(), form.isEmailInvoice());
 			f.addFlashAttribute("message", "Guest checked out");
 
 		} catch (RuntimeException e) {
@@ -137,7 +147,7 @@ public class HotelController {
 			@RequestParam String reference, @RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendReceipt, RedirectAttributes f) {
 		try {
-			manager.recordPayment(id, amount, method, reference, actor, sendReceipt);
+			paymentService.recordPayment(id, amount, method, reference, actor, sendReceipt);
 			f.addFlashAttribute("message", "Payment recorded");
 
 		} catch (RuntimeException e) {
@@ -150,10 +160,10 @@ public class HotelController {
 
 	@GetMapping("/quote")
 	public String quote(QuoteForm form, Model m) {
-		m.addAttribute("rooms", manager.activeRooms());
+		m.addAttribute("rooms", roomService.activeRooms());
 		if (form.getRoomId() != null)
 			try {
-				m.addAttribute("quote", manager.quoteReservation(form.toRequest()));
+				m.addAttribute("quote", reservationService.quoteReservation(form.toRequest()));
 			} catch (RuntimeException e) {
 				m.addAttribute("error", e.getMessage());
 
@@ -163,8 +173,8 @@ public class HotelController {
 	}
 
 	private void addReservationChoices(Model m) {
-		m.addAttribute("rooms", manager.activeRooms());
-		m.addAttribute("guests", manager.allGuests());
+		m.addAttribute("rooms", roomService.activeRooms());
+		m.addAttribute("guests", guestService.allGuests());
 
 	}
 

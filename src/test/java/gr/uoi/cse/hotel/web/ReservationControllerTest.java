@@ -17,14 +17,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(HotelController.class)
-public class HotelControllerTest {
+@WebMvcTest(ReservationController.class)
+public class ReservationControllerTest {
 
     @Autowired
     MockMvc mvc;
 
     @MockBean
-    HotelManager manager;
+    ReservationSearchService reservationSearchService;
+    @MockBean
+    ReservationService reservationService;
+    @MockBean
+    StayService stayService;
+    @MockBean
+    PaymentService paymentService;
+    @MockBean
+    RoomService roomService;
+    @MockBean
+    GuestService guestService;
 
     LocalDate checkIn = LocalDate.of(2027, 3, 1);
     LocalDate checkOut = LocalDate.of(2027, 3, 4);
@@ -34,7 +44,7 @@ public class HotelControllerTest {
         Reservation created = mock(Reservation.class);
         when(created.getId()).thenReturn(9L);
         when(created.getCode()).thenReturn("RSV-9");
-        when(manager.createReservation(1L,
+        when(reservationService.createReservation(1L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), new BigDecimal("50.00"), "CASH", "anna", false)).thenReturn(created);
         mvc.perform(post("/reservations")
                         .param("guestId", "1")
@@ -62,7 +72,7 @@ public class HotelControllerTest {
         Reservation created = mock(Reservation.class);
         when(created.getId()).thenReturn(9L);
         when(created.getCode()).thenReturn("RSV-9");
-        when(manager.createReservation(1L,
+        when(reservationService.createReservation(1L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 0,
                         false, false, false, null, "DIRECT", null),
                 new BigDecimal("0"), "CARD", "reception", true)).thenReturn(created);
@@ -93,7 +103,7 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("notifyGuest", "false"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).updateReservation(5L,
+        verify(reservationService).updateReservation(5L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "quiet room", "PHONE", "SUMMER10"), "anna", false);
     }
 
@@ -106,13 +116,13 @@ public class HotelControllerTest {
                         .param("adults", "2")
                         .param("source", "DIRECT"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).updateReservation(5L,
+        verify(reservationService).updateReservation(5L,
                 new ReservationRequest(2L, checkIn, checkOut, 2, 0, false, false, false, null, "DIRECT", null), "reception", true);
     }
 
     @Test
     void quotePassesEveryFormValueToService() throws Exception {
-        when(manager.quoteReservation(
+        when(reservationService.quoteReservation(
                 new QuoteRequest(2L, checkIn, checkOut, 2, 1, true, true, true, "SUMMER10", true)))
                 .thenReturn(new BigDecimal("321.00"));
         mvc.perform(get("/quote")
@@ -140,7 +150,7 @@ public class HotelControllerTest {
                         .param("children", "")
                         .param("promoCode", ""))
                 .andExpect(view().name("quote"));
-        verify(manager).quoteReservation(
+        verify(reservationService).quoteReservation(
                 new QuoteRequest(2L, null, null, 1, 0, false, false, false, "", false));
     }
 
@@ -159,7 +169,7 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("sendWelcome", "false"))
                         .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkIn(5L,
+        verify(stayService).checkIn(5L,
                 new CheckInRequest(2, 1, "AB12345", true, "late arrival"), "anna", false);
     }
 
@@ -171,7 +181,7 @@ public class HotelControllerTest {
                         .param("documentNumber", "AB12345")
                         .param("notes", ""))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkIn(5L,
+        verify(stayService).checkIn(5L,
                 new CheckInRequest(2, 0, "AB12345", false, ""), "reception", true);
     }
 
@@ -186,7 +196,7 @@ public class HotelControllerTest {
                         .param("actor", "anna")
                         .param("emailInvoice", "false"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkOut(5L,
+        verify(stayService).checkOut(5L,
                 new CheckOutRequest(new BigDecimal("12.50"), new BigDecimal("30.00"), new BigDecimal("20.00"), "CASH", "REF-1"), "anna", false);
     }
 
@@ -198,7 +208,7 @@ public class HotelControllerTest {
                         .param("lateFee", "")
                         .param("paymentReference", "CHECKOUT"))
                 .andExpect(redirectedUrl("/reservations/5"));
-        verify(manager).checkOut(5L,
+        verify(stayService).checkOut(5L,
                 new CheckOutRequest(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("0"), "CARD", "CHECKOUT"), "reception", true);
     }
 
@@ -212,10 +222,10 @@ public class HotelControllerTest {
                         .param("source", "PHONE")
                         .param("unpaidOnly", "on"))
                 .andExpect(view().name("reservations"));
-        verify(manager).searchReservations("maria", "PENDING", checkIn, checkOut, "PHONE", true);
+        verify(reservationSearchService).searchReservations("maria", "PENDING", checkIn, checkOut, "PHONE", true);
         mvc.perform(get("/reservations"))
                 .andExpect(view().name("reservations"));
-        verify(manager).searchReservations(null, "ALL", null, null, "ALL", false);
+        verify(reservationSearchService).searchReservations(null, "ALL", null, null, "ALL", false);
     }
 
     @Test
@@ -225,10 +235,10 @@ public class HotelControllerTest {
         Reservation reservation = new Reservation();
         reservation.setRoom(room);
         reservation.setGuest(guest);
-        when(manager.getReservation(5L)).thenReturn(reservation);
-        when(manager.payments(5L)).thenReturn(List.of());
-        when(manager.activeRooms()).thenReturn(List.of(room));
-        when(manager.allGuests()).thenReturn(List.of(guest));
+        when(reservationSearchService.getReservation(5L)).thenReturn(reservation);
+        when(paymentService.payments(5L)).thenReturn(List.of());
+        when(roomService.activeRooms()).thenReturn(List.of(room));
+        when(guestService.allGuests()).thenReturn(List.of(guest));
         mvc.perform(get("/reservations/5"))
                 .andExpect(view().name("reservation-detail"))
                 .andExpect(model().attribute("reservation", reservation))
@@ -248,16 +258,16 @@ public class HotelControllerTest {
                         .param("reason", "change of plans"))
                 .andExpect(redirectedUrl("/reservations/5"))
                 .andExpect(flash().attribute("message", "Reservation cancelled"));
-        verify(manager).cancelReservation(5L, "change of plans", false, true, "reception", true);
+        verify(reservationService).cancelReservation(5L, "change of plans", false, true, "reception", true);
         mvc.perform(get("/reservations"))
                 .andExpect(view().name("reservations"));
-        verify(manager).searchReservations(null, "ALL", null, null, "ALL", false);
+        verify(reservationSearchService).searchReservations(null, "ALL", null, null, "ALL", false);
         mvc.perform(post("/reservations/5/payments")
                         .param("amount", "50.00")
                         .param("method", "CASH")
                         .param("reference", "REF-1"))
                 .andExpect(redirectedUrl("/reservations/5"))
                 .andExpect(flash().attribute("message", "Payment recorded"));
-        verify(manager).recordPayment(5L, new BigDecimal("50.00"), "CASH", "REF-1", "reception", true);
+        verify(paymentService).recordPayment(5L, new BigDecimal("50.00"), "CASH", "REF-1", "reception", true);
     }
 }
