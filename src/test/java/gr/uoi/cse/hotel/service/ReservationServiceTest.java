@@ -1,7 +1,6 @@
 package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.model.*;
-import gr.uoi.cse.hotel.repository.*;
 import org.junit.jupiter.api.*;
 import org.mockito.*;
 import java.math.BigDecimal;
@@ -12,44 +11,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 
-class HotelManagerTest {
-
-	RoomRepository rooms = mock(RoomRepository.class);
-	GuestRepository guests = mock(GuestRepository.class);
-	ReservationRepository reservations = mock(ReservationRepository.class);
-	PaymentRepository payments = mock(PaymentRepository.class);
-	EventRepository events = mock(EventRepository.class);
-	NotificationService notifications = new NotificationService(events);
-	HotelManager manager;
-
-	Room room;
-	Guest guest;
-
-	@BeforeEach
-	void setup() {
-		ReservationSearchService reservationSearch = new ReservationSearchService(reservations);
-		PaymentService paymentService = new PaymentService(payments, reservations, reservationSearch, notifications);
-		RoomService roomService = new RoomService(rooms, notifications);
-		GuestService guestService = new GuestService(guests, notifications);
-		manager = new HotelManager(rooms, guests, reservations, notifications, new PricingService(),
-				reservationSearch, new RoomService(rooms, notifications),
-				new PaymentService(payments, reservations, reservationSearch, notifications), new GuestService(guests, notifications),
-				new StayService(reservations, guests, rooms, reservationSearch, paymentService, notifications),
-				new ReportService(reservations, notifications), new ReservationService(reservations, reservationSearch, roomService, guestService, new PricingService(), paymentService, notifications));
-		room = new Room("102", RoomType.DOUBLE, 2, new BigDecimal("100"));
-		guest = new Guest("Maria", "Doe", "maria@example.com", "6900000000", "Greece", "AA123");
-		when(rooms.findById(1L)).thenReturn(Optional.of(room));
-		when(guests.findById(1L)).thenReturn(Optional.of(guest));
-		when(reservations.overlapping(anyLong(), any(), any())).thenReturn(List.of());
-		when(reservations.save(any())).thenAnswer(x -> x.getArgument(0));
-		when(guests.save(any())).thenAnswer(x -> x.getArgument(0));
-		when(payments.save(any())).thenAnswer(x -> x.getArgument(0));
-
-	}
+class ReservationServiceTest extends ServiceTestBase {
 
 	@Test
 	void rejectsDepartureBeforeArrival() {
-		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> manager.quoteReservation(
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 3), 1, 0, false, false, false, null, false)));
 		assertTrue(e.getMessage().contains("Check-out"));
 
@@ -57,14 +23,14 @@ class HotelManagerTest {
 
 	@Test
 	void rejectsCapacityOverflow() {
-		assertThrows(IllegalArgumentException.class, () -> manager.quoteReservation(
+		assertThrows(IllegalArgumentException.class, () -> reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 1, 4), LocalDate.of(2027, 1, 6), 2, 1, false, false, false, null, false)));
 
 	}
 
 	@Test
 	void calculatesTwoOrdinaryWeekNights() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0, false, false, false, null, false));
 		assertEquals(new BigDecimal("200.00"), result);
 
@@ -72,7 +38,7 @@ class HotelManagerTest {
 
 	@Test
 	void addsBreakfastPerPersonPerNight() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 2, 0, true, false, false, null, false));
 		assertEquals(new BigDecimal("248.00"), result);
 
@@ -80,7 +46,7 @@ class HotelManagerTest {
 
 	@Test
 	void appliesVipDiscountToRoomAndExtras() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0, true, false, false, null, true));
 		assertEquals(new BigDecimal("201.60"), result);
 
@@ -88,7 +54,7 @@ class HotelManagerTest {
 
 	@Test
 	void includesFridayWeekendSurcharge() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 5), LocalDate.of(2027, 2, 6), 1, 0, false, false, false, null, false));
 		assertEquals(new BigDecimal("115.00"), result);
 
@@ -98,20 +64,20 @@ class HotelManagerTest {
 	void detectsOverlappingReservation() {
 		when(reservations.overlapping(anyLong(), any(), any())).thenReturn(List.of(new Reservation()));
 		assertThrows(IllegalStateException.class,
-				() -> manager.createReservation(1L,
+				() -> reservationService.createReservation(1L,
 						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 
 	}
 
 	@Test
 	void createsPendingReservationWithoutDeposit() {
-		Reservation result = manager.createReservation(1L,
+		Reservation result = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.now().plusDays(30), LocalDate.now().plusDays(32), 1, 0, false, false, false, "quiet", "DIRECT", null), BigDecimal.ZERO,
 				"CARD", "test", true);
 		assertEquals(ReservationStatus.PENDING, result.getStatus());
 		assertEquals(PaymentStatus.UNPAID, result.getPaymentStatus());
 		assertEquals(BigDecimal.ZERO, result.getPaidAmount());
-		assertEquals(1, manager.outbox().size());
+		assertEquals(1, notifications.outbox().size());
 		verify(events).save(any(HotelEvent.class));
 
 	}
@@ -120,7 +86,7 @@ class HotelManagerTest {
 	void paymentConfirmsPendingReservation() {
 		Reservation r = reservation(ReservationStatus.PENDING, new BigDecimal("200"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "test", false);
+		paymentService.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "test", false);
 		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
 		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
 		assertEquals(new BigDecimal("50"), r.getPaidAmount());
@@ -132,7 +98,7 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		r.setPaidAmount(new BigDecimal("50"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.recordPayment(5L, new BigDecimal("150"), "CASH", "RCPT-1", "test", false);
+		paymentService.recordPayment(5L, new BigDecimal("150"), "CASH", "RCPT-1", "test", false);
 		assertEquals(PaymentStatus.PAID, r.getPaymentStatus());
 
 	}
@@ -142,7 +108,7 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
 		assertThrows(IllegalStateException.class,
-				() -> manager.cancelReservation(5L, "changed plans", false, true, "test", false));
+				() -> reservationService.cancelReservation(5L, "changed plans", false, true, "test", false));
 
 	}
 
@@ -151,7 +117,7 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
 		assertThrows(IllegalArgumentException.class,
-				() -> manager.cancelReservation(5L, "no", false, true, "test", false));
+				() -> reservationService.cancelReservation(5L, "no", false, true, "test", false));
 
 	}
 
@@ -161,7 +127,7 @@ class HotelManagerTest {
 		r.setPaidAmount(new BigDecimal("200"));
 		r.setPaymentStatus(PaymentStatus.PAID);
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkOut(5L, new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1"), "test",
+		stayService.checkOut(5L, new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1"), "test",
 				false);
 		assertEquals(new BigDecimal("215"), r.getTotalAmount());
 		assertEquals(ReservationStatus.CHECKED_OUT, r.getStatus());
@@ -172,7 +138,7 @@ class HotelManagerTest {
 
 	@Test
 	void reportRejectsReversedPeriod() {
-		assertThrows(IllegalArgumentException.class, () -> manager.managementReport(LocalDate.of(2027, 2, 2),
+		assertThrows(IllegalArgumentException.class, () -> reportService.managementReport(LocalDate.of(2027, 2, 2),
 				LocalDate.of(2027, 2, 1), false, true, "TEXT"));
 
 	}
@@ -180,7 +146,7 @@ class HotelManagerTest {
 	@Test
 	void reportsAllMissingAndInvalidFieldsInOrder() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(null,
+				() -> reservationService.createReservation(null,
 						new ReservationRequest(null, null, null, 0, -1, false, false, false, "x".repeat(1001), null, null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest is required; Room is required; Check-in date is required; "
 			+ "Check-out date is required; At least one adult is required; Children cannot be negative; "
@@ -193,7 +159,7 @@ class HotelManagerTest {
 	@Test
 	void reportsDateOrderAndPastArrivalTogether() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L,
+				() -> reservationService.createReservation(1L,
 						new ReservationRequest(1L, LocalDate.now().minusDays(2), LocalDate.now().minusDays(3), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Check-out must be after check-in; Check-in cannot be in the past", e.getMessage());
 		verify(reservations, never()).save(any());
@@ -202,7 +168,7 @@ class HotelManagerTest {
 	@Test
 	void reportsUnknownGuestBeforeUnknownRoom() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(99L,
+				() -> reservationService.createReservation(99L,
 						new ReservationRequest(99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest not found", e.getMessage());
 	}
@@ -210,7 +176,7 @@ class HotelManagerTest {
 	@Test
 	void reportsUnknownRoom() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L,
+				() -> reservationService.createReservation(1L,
 						new ReservationRequest(99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Room not found", e.getMessage());
 	}
@@ -219,7 +185,7 @@ class HotelManagerTest {
 	void rejectsInactiveRoomBeforeCheckingCapacity() {
 		room.setActive(false);
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.createReservation(1L,
+				() -> reservationService.createReservation(1L,
 						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Inactive room cannot be reserved", e.getMessage());
 	}
@@ -227,7 +193,7 @@ class HotelManagerTest {
 	@Test
 	void rejectsReservationOverRoomCapacity() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createReservation(1L,
+				() -> reservationService.createReservation(1L,
 						new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Guest count exceeds room capacity", e.getMessage());
 		verify(reservations, never()).save(any());
@@ -238,7 +204,7 @@ class HotelManagerTest {
 		LocalDate checkIn = LocalDate.now().plusDays(5);
 		LocalDate checkOut = LocalDate.now().plusDays(7);
 		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(new Reservation()));
-		IllegalStateException e = assertThrows(IllegalStateException.class, () -> manager.createReservation(1L,
+		IllegalStateException e = assertThrows(IllegalStateException.class, () -> reservationService.createReservation(1L,
 				new ReservationRequest(1L, checkIn, checkOut, 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false));
 		assertEquals("Room is not available for these dates", e.getMessage());
 		verify(reservations, never()).save(any());
@@ -247,7 +213,7 @@ class HotelManagerTest {
 	@Test
 	void calculatePricesSummerWeekWithAllExtrasAndDiscounts() {
 		guest.setVip(true);
-		Reservation r = manager.createReservation(1L,
+		Reservation r = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0, true, true, true, null, "DIRECT", "summer10"), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals(new BigDecimal("1022.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("269"), r.getExtrasAmount());
@@ -257,7 +223,7 @@ class HotelManagerTest {
 
 	@Test
 	void calculatePricesShoulderSeasonWithoutExtrasOrDiscounts() {
-		Reservation r = manager.createReservation(1L,
+		Reservation r = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals(new BigDecimal("240.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("0"), r.getExtrasAmount());
@@ -269,7 +235,7 @@ class HotelManagerTest {
 	@Test
 	void storesReservationDetailsWithoutDeposit() {
 		when(reservations.count()).thenReturn(41L);
-		Reservation r = manager.createReservation(1L,
+		Reservation r = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 1, true, false, true, " late arrival ", "PHONE", null), BigDecimal.ZERO, "CARD", "test", false);
 		assertEquals("RSV-" + r.getCreatedAt().format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-42", r.getCode());
 		assertSame(guest, r.getGuest());
@@ -292,7 +258,7 @@ class HotelManagerTest {
 
 	@Test
 	void confirmsReservationWhenDepositIsPaid() {
-		Reservation r = manager.createReservation(1L,
+		Reservation r = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, "   ", "DIRECT", null), new BigDecimal("50"), "CARD", "test", false);
 		assertEquals(ReservationStatus.CONFIRMED, r.getStatus());
 		assertEquals(new BigDecimal("50"), r.getPaidAmount());
@@ -303,7 +269,7 @@ class HotelManagerTest {
 
 	@Test
 	void logsCreationEventAndSendsConfirmation() {
-		Reservation r = manager.createReservation(1L,
+		Reservation r = reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -312,20 +278,20 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("room=102, total=200.00", event.getValue().getDetails());
 		assertEquals(r.getCreatedAt(), event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation " + r.getCode() + "|BODY=Stay 2030-03-04 to 2030-03-06, total EUR 200.00"), manager.outbox());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation " + r.getCode() + "|BODY=Stay 2030-03-04 to 2030-03-06, total EUR 200.00"), notifications.outbox());
 	}
 
 	@Test
 	void sendsNoConfirmationWhenNotRequest() {
-		manager.createReservation(1L,
+		reservationService.createReservation(1L,
 				new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), BigDecimal.ZERO, "CARD", "anna", false);
-		assertTrue(manager.outbox().isEmpty());
+		assertTrue(notifications.outbox().isEmpty());
 	}
 
 	@Test
 	void reportsUnknownReservationBeforeValidatingUpdateFields() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(99L,
+				() -> reservationService.updateReservation(99L,
                         new ReservationRequest(null, null, null, 0, -1, false, false, false, null, null, null), "test", false));
 		assertEquals("Reservation not found", e.getMessage());
 	}
@@ -334,7 +300,7 @@ class HotelManagerTest {
 	void reportsAllMissingAndInvalidUpdateFieldsInOrder() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(null, null, null, 0, -1, false, false, false, "x".repeat(1001), "WEB", null), "test", false));
 		assertEquals("Room is required; Check-in date is required; Check-out date is required; "
 				+ "At least one adult is required; Children cannot be negative; "
@@ -346,7 +312,7 @@ class HotelManagerTest {
 	void reportsUpdateDateOrderAndPastArrivalTogether() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(1L, LocalDate.now().minusDays(1), LocalDate.now().minusDays(2), 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 		assertEquals("Check-out must be after check-in; Check-in cannot be in the past", e.getMessage());
 	}
@@ -355,7 +321,7 @@ class HotelManagerTest {
 	void validatesUpdateFieldsBeforeCheckingStatus() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CANCELLED, new BigDecimal("200"))));
 		assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(null, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 	}
 
@@ -364,7 +330,7 @@ class HotelManagerTest {
 		for (ReservationStatus status : List.of(ReservationStatus.CHECKED_OUT, ReservationStatus.CANCELLED)) {
 			when(reservations.findById(5L)).thenReturn(Optional.of(reservation(status, new BigDecimal("200"))));
 			IllegalStateException e = assertThrows(IllegalStateException.class,
-					() -> manager.updateReservation(5L,
+					() -> reservationService.updateReservation(5L,
                             new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 			assertEquals("Completed or cancelled reservation cannot be edited", e.getMessage());
 		}
@@ -375,7 +341,7 @@ class HotelManagerTest {
 	void rejectsUpdateToUnknownRoom() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(99L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 		assertEquals("Room not found", e.getMessage());
 	}
@@ -385,7 +351,7 @@ class HotelManagerTest {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
 		room.setActive(false);
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), "test", false));
 		assertEquals("Inactive room cannot be reserved", e.getMessage());
 	}
@@ -394,7 +360,7 @@ class HotelManagerTest {
 	void rejectsUpdateOverRoomCapacity() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(1L, LocalDate.now().plusDays(5), LocalDate.now().plusDays(7), 2, 1, false, false, false, null, "DIRECT", null), "test", false));
 		assertEquals("Guest count exceeds room capacity", e.getMessage());
 		verify(reservations, never()).save(any());
@@ -409,7 +375,7 @@ class HotelManagerTest {
 		when(other.getId()).thenReturn(7L);
 		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(other));
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.updateReservation(5L,
+				() -> reservationService.updateReservation(5L,
                         new ReservationRequest(1L, checkIn, checkOut, 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 		assertEquals("Room is not available for these dates", e.getMessage());
 		verify(reservations, never()).save(any());
@@ -424,7 +390,7 @@ class HotelManagerTest {
 		Reservation itself = mock(Reservation.class);
 		when(itself.getId()).thenReturn(5L);
 		when(reservations.overlapping(1L, checkIn, checkOut)).thenReturn(List.of(itself));
-		assertDoesNotThrow(() -> manager.updateReservation(5L,
+		assertDoesNotThrow(() -> reservationService.updateReservation(5L,
                 new ReservationRequest(1L, checkIn, checkOut, 1, 0, false, false, false, null, "DIRECT", null), "test", false));
 		verify(reservations).save(r);
 	}
@@ -433,7 +399,7 @@ class HotelManagerTest {
 	void repricesUpdatedSummerWeekWithAllExtrasAndDiscounts() {
 		guest.setVip(true);
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
-		Reservation r = manager.updateReservation(5L,
+		Reservation r = reservationService.updateReservation(5L,
                 new ReservationRequest(1L, LocalDate.of(2030, 7, 1), LocalDate.of(2030, 7, 8), 2, 0, true, true, true, null, "DIRECT", "summer10"), "test", false);
 		assertEquals(new BigDecimal("1022.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("269"), r.getExtrasAmount());
@@ -444,7 +410,7 @@ class HotelManagerTest {
 	@Test
 	void repricesUpdatedJuneStayWithoutExtrasOrDiscounts() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
-		Reservation r = manager.updateReservation(5L,
+		Reservation r = reservationService.updateReservation(5L,
                 new ReservationRequest(1L, LocalDate.of(2030, 6, 3), LocalDate.of(2030, 6, 5), 1, 0, false, false, false, null, "DIRECT", null), "test", false);
 		assertEquals(new BigDecimal("240.00"), r.getRoomAmount());
 		assertEquals(new BigDecimal("0"), r.getExtrasAmount());
@@ -459,7 +425,7 @@ class HotelManagerTest {
 		LocalDate oldCheckOut = r.getCheckOutDate();
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
 		when(rooms.findById(2L)).thenReturn(Optional.of(new Room("201", RoomType.DOUBLE, 3, new BigDecimal("150"))));
-		manager.updateReservation(5L,
+		reservationService.updateReservation(5L,
                 new ReservationRequest(2L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), "test", false);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -473,7 +439,7 @@ class HotelManagerTest {
 		Room newRoom = new Room("201", RoomType.DOUBLE, 3, new BigDecimal("150"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
 		when(rooms.findById(2L)).thenReturn(Optional.of(newRoom));
-		manager.updateReservation(5L,
+		reservationService.updateReservation(5L,
                 new ReservationRequest(2L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 2, 1, true, false, true, "  quiet room  ", "AGENCY", null), "test", false);
 		assertSame(newRoom, r.getRoom());
 		assertEquals(LocalDate.of(2030, 3, 4), r.getCheckInDate());
@@ -496,7 +462,7 @@ class HotelManagerTest {
 	@Test
 	void logsUpdateEventAndNotifiesGuest() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
-		manager.updateReservation(5L,
+		reservationService.updateReservation(5L,
                 new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -506,22 +472,22 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertNotNull(event.getValue().getOccurredAt());
 		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation updated|BODY=" + event.getValue().getDetails()),
-				manager.outbox());
+				notifications.outbox());
 	}
 
 	@Test
 	void doesNotNotifyGuestWhenNotRequested() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
-		manager.updateReservation(5L,
+		reservationService.updateReservation(5L,
                 new ReservationRequest(1L, LocalDate.of(2030, 3, 4), LocalDate.of(2030, 3, 6), 1, 0, false, false, false, null, "DIRECT", null), "anna", false);
-		assertTrue(manager.outbox().isEmpty());
+		assertTrue(notifications.outbox().isEmpty());
 	}
 
 	@Test
 	void rejectsCancellingCompletedStay() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CHECKED_OUT, new BigDecimal("200"))));
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.cancelReservation(5L, "changed plans", false, true, "test", false));
+				() -> reservationService.cancelReservation(5L, "changed plans", false, true, "test", false));
 		assertEquals("Checked-in or completed stay cannot be cancelled", e.getMessage());
 	}
 
@@ -529,7 +495,7 @@ class HotelManagerTest {
 	void rejectsCancellingTwiceBeforeCheckingReason() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CANCELLED, new BigDecimal("200"))));
 		IllegalStateException e = assertThrows(IllegalStateException.class,
-				() -> manager.cancelReservation(5L, "no", false, true, "test", false));
+				() -> reservationService.cancelReservation(5L, "no", false, true, "test", false));
 		assertEquals("Reservation is already cancelled", e.getMessage());
 		verify(reservations, never()).save(any());
 	}
@@ -569,7 +535,7 @@ class HotelManagerTest {
 		r.setPaidAmount(new BigDecimal("150"));
 		r.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.cancelReservation(5L, "changed plans", false, true, "test", true);
+		reservationService.cancelReservation(5L, "changed plans", false, true, "test", true);
 		ArgumentCaptor<Payment> payment = ArgumentCaptor.forClass(Payment.class);
 		verify(payments).save(payment.capture());
 		assertSame(r, payment.getValue().getReservation());
@@ -580,7 +546,7 @@ class HotelManagerTest {
 		assertEquals(new BigDecimal("100.00"), r.getPaidAmount());
 		assertEquals(PaymentStatus.REFUNDED, r.getPaymentStatus());
 		assertEquals(ReservationStatus.CANCELLED, r.getStatus());
-		assertTrue(manager.outbox().get(0).endsWith("Cancellation fee EUR 100.00, refund EUR 50.00"));
+		assertTrue(notifications.outbox().get(0).endsWith("Cancellation fee EUR 100.00, refund EUR 50.00"));
 		verify(reservations).save(r);
 	}
 
@@ -591,12 +557,12 @@ class HotelManagerTest {
 		r.setPaidAmount(new BigDecimal("150"));
 		r.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.cancelReservation(5L, "changed plans", false, false, "test", true);
+		reservationService.cancelReservation(5L, "changed plans", false, false, "test", true);
 		verify(payments, never()).save(any());
 		assertEquals(new BigDecimal("150"), r.getPaidAmount());
 		assertEquals(PaymentStatus.PARTIALLY_PAID, r.getPaymentStatus());
 		assertEquals(ReservationStatus.CANCELLED, r.getStatus());
-		assertTrue(manager.outbox().get(0).endsWith("refund EUR 50.00"));
+		assertTrue(notifications.outbox().get(0).endsWith("refund EUR 50.00"));
 	}
 
 	@Test
@@ -605,11 +571,11 @@ class HotelManagerTest {
 		r.setCheckInDate(LocalDate.now().plusDays(2));
 		r.setPaidAmount(new BigDecimal("50"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.cancelReservation(5L, "changed plans", false, true, "test", true);
+		reservationService.cancelReservation(5L, "changed plans", false, true, "test", true);
 		verify(payments, never()).save(any());
 		assertEquals(new BigDecimal("50"), r.getPaidAmount());
 		assertEquals(PaymentStatus.UNPAID, r.getPaymentStatus());
-		assertTrue(manager.outbox().get(0).endsWith("refund EUR 0"));
+		assertTrue(notifications.outbox().get(0).endsWith("refund EUR 0"));
 	}
 
 	@Test
@@ -618,7 +584,7 @@ class HotelManagerTest {
 		r.setCheckInDate(LocalDate.now().plusDays(2));
 		r.setPaidAmount(new BigDecimal("150"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.cancelReservation(5L, " changed plans ", false, true, "anna", true);
+		reservationService.cancelReservation(5L, " changed plans ", false, true, "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("RESERVATION", event.getValue().getEntityType());
@@ -627,26 +593,26 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("reason=changed plans, fee=100.00, refund=50.00", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation cancelled|BODY=Cancellation fee EUR 100.00, refund EUR 50.00"), manager.outbox());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Reservation cancelled|BODY=Cancellation fee EUR 100.00, refund EUR 50.00"), notifications.outbox());
 	}
 
 	@Test
 	void doesNotNotifyGuestOfCancellationWhenNotRequested() {
 		when(reservations.findById(5L)).thenReturn(Optional.of(reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"))));
-		manager.cancelReservation(5L, "changed plans", false, true, "anna", false);
-		assertTrue(manager.outbox().isEmpty());
+		reservationService.cancelReservation(5L, "changed plans", false, true, "anna", false);
+		assertTrue(notifications.outbox().isEmpty());
 	}
 
 	@Test
 	void addsParkingPerNightToQuote() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0, false, true, false, null, false));
 		assertEquals(new BigDecimal("216.00"), result);
 	}
 
 	@Test
 	void appliesPromoCodeToQuote() {
-		BigDecimal result = manager.quoteReservation(
+		BigDecimal result = reservationService.quoteReservation(
 				new QuoteRequest(1L, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 3), 1, 0, false, false, false, "summer10", false));
 		assertEquals(new BigDecimal("180.00"), result);
 	}
@@ -654,14 +620,14 @@ class HotelManagerTest {
 	@Test
 	void reportsAllInvalidGuestFieldsInOrderOnCreate() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createGuest(new GuestData(" A ", null, null, "abc", " ", null, false), "anna", false));
+				() -> guestService.createGuest(new GuestData(" A ", null, null, "abc", " ", null, false), "anna", false));
 		assertEquals("First name must contain at least 2 characters; Last name must contain at least 2 characters; "
 				+ "Valid email is required; Invalid phone; Country is required", e.getMessage());
 	}
 
 	@Test
 	void createsGuestWithoutPhone() {
-		assertDoesNotThrow(() -> manager.createGuest(
+		assertDoesNotThrow(() -> guestService.createGuest(
 				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, false), "anna", false));
 	}
 
@@ -669,7 +635,7 @@ class HotelManagerTest {
 	void rejectsEmailAlreadyRegisteredOnCreate() {
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(guest));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.createGuest(
+				() -> guestService.createGuest(
 						new GuestData("Nikos", "Papas", "maria@example.com", null, "Greece", null, false), "anna", false));
 		assertEquals("Email already registered", e.getMessage());
 	}
@@ -679,7 +645,7 @@ class HotelManagerTest {
 		Guest same = mock(Guest.class);
 		when(same.getId()).thenReturn(1L);
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(same));
-		assertDoesNotThrow(() -> manager.updateGuest(1L,
+		assertDoesNotThrow(() -> guestService.updateGuest(1L,
 				new GuestData("Maria", "Doe", "maria@example.com", "", "Greece", null, false), "anna", false));
 	}
 
@@ -689,7 +655,7 @@ class HotelManagerTest {
 		when(other.getId()).thenReturn(7L);
 		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(other));
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-				() -> manager.updateGuest(1L,
+				() -> guestService.updateGuest(1L,
 						new GuestData("Maria", "Doe", "maria@example.com", null, "Greece", null, false), "anna", false));
 		assertEquals("Email already registered", e.getMessage());
 	}
@@ -701,7 +667,7 @@ class HotelManagerTest {
 		when(saved.getEmail()).thenReturn("nikos@example.com");
 		when(saved.getFirstName()).thenReturn("Nikos");
 		when(guests.save(any())).thenReturn(saved);
-		manager.createGuest(
+		guestService.createGuest(
 				new GuestData("Nikos", "Papas", "nikos@example.com", null, "Greece", null, true), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -711,12 +677,12 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("email=nikos@example.com, vip=true", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=nikos@example.com|SUBJECT=Welcome|BODY=Welcome Nikos"), manager.outbox());
+		assertEquals(List.of("TO=nikos@example.com|SUBJECT=Welcome|BODY=Welcome Nikos"), notifications.outbox());
 	}
 
 	@Test
 	void logsGuestUpdateAndSendsNotice() {
-		manager.updateGuest(1L,
+		guestService.updateGuest(1L,
 				new GuestData("Maria", "Doe", "Maria.New@Example.com", null, "Greece", null, false), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -726,7 +692,7 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("maria@example.com->Maria.New@Example.com", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria.new@example.com|SUBJECT=Profile updated|BODY=Your guest profile was updated"), manager.outbox());
+		assertEquals(List.of("TO=maria.new@example.com|SUBJECT=Profile updated|BODY=Your guest profile was updated"), notifications.outbox());
 	}
 
 	@Test
@@ -734,7 +700,7 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		r.setCheckInDate(LocalDate.now());
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkIn(5L,
+		stayService.checkIn(5L,
 				new CheckInRequest(2, 0, "AB12345", true, " late arrival "), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -744,7 +710,7 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("guests=2, notes=late arrival", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Welcome|BODY=Welcome to our hotel. Room 102"), manager.outbox());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Welcome|BODY=Welcome to our hotel. Room 102"), notifications.outbox());
 	}
 
 	@Test
@@ -752,7 +718,7 @@ class HotelManagerTest {
 		Reservation r = reservation(ReservationStatus.CHECKED_IN, new BigDecimal("200"));
 		r.setPaidAmount(new BigDecimal("215"));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkOut(5L,
+		stayService.checkOut(5L,
 				new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "REF-1"), "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -762,7 +728,7 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("extra charges=15, total=215", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Invoice RSV-X|BODY=Total EUR 215, paid EUR 215"), manager.outbox());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Invoice RSV-X|BODY=Total EUR 215, paid EUR 215"), notifications.outbox());
 	}
 
 	@Test
@@ -772,7 +738,7 @@ class HotelManagerTest {
 		Payment saved = mock(Payment.class);
 		when(saved.getId()).thenReturn(7L);
 		when(payments.save(any())).thenReturn(saved);
-		manager.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "anna", true);
+		paymentService.recordPayment(5L, new BigDecimal("50"), "CARD", "TX-1", "anna", true);
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
 		assertEquals("PAYMENT", event.getValue().getEntityType());
@@ -781,7 +747,7 @@ class HotelManagerTest {
 		assertEquals("anna", event.getValue().getActor());
 		assertEquals("reservation=RSV-X, amount=50", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
-		assertEquals(List.of("TO=maria@example.com|SUBJECT=Payment receipt|BODY=Received EUR 50 for RSV-X"), manager.outbox());
+		assertEquals(List.of("TO=maria@example.com|SUBJECT=Payment receipt|BODY=Received EUR 50 for RSV-X"), notifications.outbox());
 	}
 
 	@Test
@@ -790,7 +756,7 @@ class HotelManagerTest {
 		r.setCheckInDate(LocalDate.of(2027, 2, 1));
 		r.setCheckOutDate(LocalDate.of(2027, 2, 4));
 		when(reservations.findAllByOrderByCheckInDateDesc()).thenReturn(List.of(r));
-		String report = manager.managementReport(LocalDate.of(2027, 2, 1),
+		String report = reportService.managementReport(LocalDate.of(2027, 2, 1),
 				LocalDate.of(2027, 2, 28), false, false, "TEXT");
 		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 1\nRoom nights: 3\n"
 					+ "Revenue: EUR 200\n", report);
@@ -808,7 +774,7 @@ class HotelManagerTest {
 	@Test
 	void marksRoomCleanAndLogsIt() {
 		room.setClean(false);
-		manager.markRoomClean(1L, true, "eleni");
+		roomService.markRoomClean(1L, true, "eleni");
 		assertTrue(room.isClean());
 		ArgumentCaptor<HotelEvent> event = ArgumentCaptor.forClass(HotelEvent.class);
 		verify(events).save(event.capture());
@@ -819,29 +785,15 @@ class HotelManagerTest {
 		assertEquals("room=102", event.getValue().getDetails());
 		assertNotNull(event.getValue().getOccurredAt());
 	}
-
-	private Reservation reservation(ReservationStatus status, BigDecimal total) {
-		Reservation r = new Reservation();
-		r.setGuest(guest);
-		r.setRoom(room);
-		r.setCode("RSV-X");
-		r.setStatus(status);
-		r.setPaymentStatus(PaymentStatus.UNPAID);
-		r.setPaidAmount(BigDecimal.ZERO);
-		r.setTotalAmount(total);
-		r.setRoomAmount(total);
-		r.setCheckInDate(LocalDate.now().plusDays(10));
-		r.setCheckOutDate(LocalDate.now().plusDays(12));
-		return r;
-	}
+	
 
 	private String cancellationFee(int daysUntilCheckIn, int nights, boolean waiveFee) {
 		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
 		r.setCheckInDate(LocalDate.now().plusDays(daysUntilCheckIn));
 		r.setCheckOutDate(LocalDate.now().plusDays(daysUntilCheckIn + nights));
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.cancelReservation(5L, "changed plans", waiveFee, false, "test", true);
-		String email = manager.outbox().get(manager.outbox().size() - 1);
+		reservationService.cancelReservation(5L, "changed plans", waiveFee, false, "test", true);
+		String email = notifications.outbox().get(notifications.outbox().size() - 1);
 		return email.substring(email.indexOf("fee EUR ") + 8, email.indexOf(", refund"));
 	}
 
@@ -859,8 +811,8 @@ class HotelManagerTest {
 						searchable("RSV-4", from.plusDays(5), "DIRECT", ReservationStatus.CONFIRMED, PaymentStatus.UNPAID),
 						searchable("RSV-5", from.plusDays(5), "PHONE", ReservationStatus.PENDING, PaymentStatus.UNPAID),
 						searchable("RSV-6", from.plusDays(5), "PHONE", ReservationStatus.CONFIRMED, PaymentStatus.PAID)));
-		assertEquals(List.of(match), manager.searchReservations("rsv", "CONFIRMED", from, to, "PHONE", true));
-		assertEquals(7, manager.searchReservations(null, "ALL", null, null, "ALL", false).size());
+		assertEquals(List.of(match), reservationSearch.searchReservations("rsv", "CONFIRMED", from, to, "PHONE", true));
+		assertEquals(7, reservationSearch.searchReservations(null, "ALL", null, null, "ALL", false).size());
 	}
 
 	private Reservation searchable(String code, LocalDate checkIn, String source, ReservationStatus status, PaymentStatus paymentStatus) {
@@ -889,10 +841,11 @@ class HotelManagerTest {
 		LocalDate to = LocalDate.of(2027, 2, 28);
 
 		assertEquals("code,guest,room,arrival,status,total\n" + "RSV-X,Maria Doe,102,2027-02-01,CONFIRMED,200\n",
-				manager.managementReport(from, to, false, false, "CSV"));
+				reportService.managementReport(from, to, false, false, "CSV"));
 		assertEquals("HOTEL MANAGEMENT REPORT\nPeriod: 2027-02-01 - 2027-02-28\nReservations: 2\nRoom nights: 5\n"
 					+ "Revenue: EUR 200\n" + "RSV-X | Maria Doe | room 102 | CANCELLED | EUR 90\n"
-					+ "RSV-X | Maria Doe | room 102 | CONFIRMED | EUR 200\n", manager.managementReport(from, to, true, true, "TEXT"));
+					+ "RSV-X | Maria Doe | room 102 | CONFIRMED | EUR 200\n", reportService.managementReport(from, to, true, true, "TEXT"));
 	}
+
 }
 
